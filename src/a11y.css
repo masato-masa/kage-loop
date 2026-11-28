@@ -1,0 +1,10 @@
+/* NEW-QA3: 公開品質の共通項目（shared-ui/chrome.css と同じ方針） */
+html { overscroll-behavior: none; }
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
