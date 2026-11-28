@@ -1,5 +1,5 @@
 // ChatGPT で生成した素材シート（refs/gen/*.png、白い無地の背景に物体を格子状に並べたもの）を
-// 1 枚ずつ切り出して src/assets/gen/<名前>.png に書き出す。何度走らせても同じ結果になる。
+// 1 枚ずつ切り出して src/assets/gen/<名前>.webp に書き出す。何度走らせても同じ結果になる。
 //
 // 使い方: node scripts/slice-gen.mjs            （SHEETS の全部）
 //         node scripts/slice-gen.mjs crops       （名前を指定したシートだけ）
@@ -175,10 +175,10 @@ async function sliceSheet(key, sheet) {
     }
     // scale を決めたシートは全マス同じ倍率（作物の成長段階・樹種の大きさの差を保つ）。無ければマスごとに長辺 maxSize へ。
     const scale = sheet.scale ?? Math.min(1, sheet.maxSize / Math.max(cw, ch));
-    const out = `${OUT_DIR}/${name}.png`;
+    const out = `${OUT_DIR}/${name}.webp`;
     await sharp(buf, { raw: { width: cw, height: ch, channels: 4 } })
       .resize(Math.max(1, Math.round(cw * scale)), Math.max(1, Math.round(ch * scale)), { kernel: 'lanczos3' })
-      .png({ compressionLevel: 9 })
+      .webp({ quality: 85, alphaQuality: 90 })
       .toFile(out);
     console.log(out, Math.round(cw * scale), Math.round(ch * scale));
   }
