@@ -54,7 +54,7 @@
 #   in any other shape is reported as unsupported layout, with its number.
 
 version: 1
-last_updated: ""
+last_updated: "2026-12-13"
 
 # ─── ENTITIES ────────────────────────────────────────────────────────────────
 # Named game-world objects: enemies, NPCs, characters, factions, bosses.
@@ -123,7 +123,64 @@ items: []
 #   output_range[min, max], added
 # Optional: expression (the actual formula), notes
 
-formulas: []
+formulas:
+  - name: star_rating
+    status: active
+    source: design/gdd/level-progression.md
+    referenced_by:
+      - design/gdd/level-progression.md
+      - design/gdd/loop-and-shadow.md
+      - design/gdd/ui-screens.md
+    variables:
+      - loops
+      - par
+    output_range: [1, 3]
+    expression: "loops <= par ? 3 : loops == par + 1 ? 2 : 1"
+    notes: "src/game/play.ts starsFor. Best stars per level are saved."
+    added: 2026-12-13
+    revised: ""
+  - name: level_unlock
+    status: active
+    source: design/gdd/level-progression.md
+    referenced_by:
+      - design/gdd/level-progression.md
+      - design/gdd/ui-screens.md
+    variables:
+      - index
+      - stars
+    output_range: [0, 1]
+    expression: "index == 0 or stars[index-1] or stars[index] or ?all"
+    added: 2026-12-13
+    revised: ""
+  - name: door_open
+    status: active
+    source: design/gdd/switches-and-doors.md
+    referenced_by:
+      - design/gdd/switches-and-doors.md
+      - design/gdd/loop-and-shadow.md
+      - design/gdd/ui-screens.md
+    variables:
+      - occ
+      - door
+    output_range: [0, 1]
+    expression: "A-C: occ has the matching plate bit; 1-3 (striped): occ lacks it"
+    notes: "occ(t) = ghost masks at t OR the player's current plate. Decided at the time of the step."
+    added: 2026-12-13
+    revised: ""
+  - name: hint_visible
+    status: active
+    source: design/gdd/hints-and-answers.md
+    referenced_by:
+      - design/gdd/hints-and-answers.md
+      - design/gdd/onboarding.md
+      - design/gdd/ui-screens.md
+    variables:
+      - loops
+      - t
+    output_range: [0, 1]
+    expression: "hint exists and loops == 1 and t == 0"
+    added: 2026-12-13
+    revised: ""
 
 # Example:
 #
@@ -156,7 +213,60 @@ formulas: []
 #
 # Required fields: name, status, source, referenced_by, value, unit, added
 
-constants: []
+constants:
+  - name: plate_kinds
+    status: active
+    source: design/gdd/switches-and-doors.md
+    referenced_by:
+      - design/gdd/switches-and-doors.md
+      - design/gdd/ui-screens.md
+      - design/gdd/level-progression.md
+    value: 3
+    unit: kinds (a b c / A B C / 1 2 3)
+    added: 2026-12-13
+    revised: ""
+  - name: warp_tiles_per_board
+    status: active
+    source: design/gdd/warp.md
+    referenced_by:
+      - design/gdd/warp.md
+      - design/gdd/level-progression.md
+    value: 2
+    unit: "tiles (0 or 2)"
+    added: 2026-12-13
+    revised: ""
+  - name: level_count
+    status: active
+    source: design/gdd/level-progression.md
+    referenced_by:
+      - design/gdd/level-progression.md
+      - design/gdd/game-concept.md
+      - design/gdd/hints-and-answers.md
+    value: 35
+    unit: levels (10 worlds)
+    added: 2026-12-13
+    revised: ""
+  - name: max_total_stars
+    status: active
+    source: design/gdd/level-progression.md
+    referenced_by:
+      - design/gdd/level-progression.md
+      - design/gdd/ui-screens.md
+      - design/gdd/game-concept.md
+    value: 105
+    unit: stars
+    added: 2026-12-13
+    revised: ""
+  - name: hinted_level_count
+    status: active
+    source: design/gdd/hints-and-answers.md
+    referenced_by:
+      - design/gdd/hints-and-answers.md
+      - design/gdd/level-progression.md
+    value: 20
+    unit: levels with a hint text (of 35)
+    added: 2026-12-13
+    revised: ""
 
 # Example:
 #
