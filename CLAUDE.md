@@ -1,4 +1,95 @@
-# かげループ（kage-loop）
+# かげループ（kage-loop） + Claude Code Game Studios
+
+このリポジトリはゲーム本体に [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) 1.3.0 を
+直接入れてある（2026-12-13）。**ゲームの決まり（下の「このゲームの決まり」）が Game Studios の一般論より優先**。
+Game Studios の元の README・LICENSE・CHANGELOG は `.claude/ccgs-template/` に置いた。
+
+## Claude Code Game Studios -- Game Studio Agent Architecture
+
+Indie game development managed through 49 coordinated Claude Code subagents.
+Each agent owns a specific domain, enforcing separation of concerns and quality.
+
+## Technology Stack
+
+- **Engine**: Web (Vite 8.3.6; Preact 10 via preact/compat)
+- **Language**: TypeScript
+- **Version Control**: Git (main + 作業ブランチ。公開は gh-pages)
+- **Build System**: Vite — `npm run build`（tsc -b && vite build、dist/）。公開は `npm run deploy`
+- **Asset Pipeline**: the project's own, as it is（ChatGPT 製の絵 refs/gen → `node scripts/slice-gen.mjs` → src/assets/gen/）
+
+> **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
+> dedicated sub-specialists. Use the set matching your engine.
+
+## Project Structure
+
+@.claude/docs/directory-structure.md
+
+## Engine Version Reference
+
+<!-- ENGINE-REFERENCE-IMPORT: the line under this comment is engine-specific,
+     and there is none until an engine is set. /setup-engine, the grow's record
+     step and /project-settings (engine.name) write
+     @docs/engine-reference/<engine>/VERSION.md here for the chosen engine. Skills
+     that need the pinned version read that file on demand either way. -->
+@docs/engine-reference/web/VERSION.md
+
+
+## Technical Preferences
+
+`project.yaml` at the repo root is the primary config store — engine, specialists,
+naming, platform, performance, modes. Skills resolve it via `resolve_config`
+(see `.claude/docs/config-resolution.md`).
+
+`.claude/docs/technical-preferences.md` is the **legacy fallback**, read on demand
+when a key is absent from `project.yaml`. It is not imported here: before
+`/setup-engine` runs it is almost entirely `[TO BE CONFIGURED]` placeholders, and
+after it runs `project.yaml` holds the real values.
+
+## Coordination Rules
+
+@.claude/docs/coordination-rules.md
+
+## Collaboration Protocol
+
+**User-driven collaboration, not autonomous execution.**
+Every task follows: **Question -> Options -> Decision -> Draft -> Approval**
+
+- Agents MUST ask "May I write this to [filepath]?" before using Write/Edit tools
+  (exempt: `active.md` appends, agent memory, a subagent's new file at the path
+  its orchestrating skill named; see `.claude/rules/agent-memory.md`)
+- Agents MUST show drafts or summaries before requesting approval
+- Multi-file changes require explicit approval for the full changeset
+- No commits without user instruction
+- A skipped or dismissed question is not an answer: act on nothing, re-ask in
+  plain text and wait
+- Started outside this file's folder? Warn first: hooks, deny rules and the
+  ask-first mode load only when Claude Code starts here
+
+See `docs/COLLABORATIVE-DESIGN-PRINCIPLE.md` for full protocol and examples.
+
+> **First session?** Say "make me a game" (`/prototype`), or run `/start` to begin
+> the guided onboarding flow.
+
+## Coding Standards
+
+@.claude/docs/coding-standards.md
+
+## Context Management
+
+Read `.claude/docs/context-management.md` on demand — it is a reference, not
+session context. Two of its conventions are load-bearing and cited by name
+elsewhere in the repo, so they are restated here rather than lost:
+
+- **`production/session-state/active.md` is the session checkpoint.** The file is
+  the memory, not the conversation. Read it first after any compaction, crash, or
+  `/clear`.
+- **Helpers in `.claude/scripts/` emit observations, never verdicts.** A script
+  that scores or judges will eventually contradict a mode or override it cannot
+  see. (Cited by `artifact-check.sh` and `adr-dep-graph.sh`.)
+
+---
+
+## このゲームの決まり（kage-loop）
 
 **ユーザーの仕様ではなく、Claude が 0 から考えて作ったゲーム**（2026-11-08、「新しいゲームを 0 から考えて作ってみて」の依頼）。
 過去の自分の動き（かげ）に協力させて、出口へ着くパズル。
@@ -22,7 +113,7 @@
 - **重い面（逆の扉が 2 組以上）は witness**: 全探索が TooBig で落ちる面は、`Level.witness`（ループごとの動き `u d l r w`）を手で書く。
   `verify` が「下限 = 逆の扉を床にした緩い版の厳密解」と「上限 = witness の再生」で挟んで par を証明する。こたえ（solutions.json）にも witness を使う。
 
-## 画面まわり（2026-11-08、375×812 で通して直した）
+### 画面まわり（2026-11-08、375×812 で通して直した）
 - ホーム: 「つづきから／はじめる」ボタン（まだ星の無い最初の面）、次の面は金色に脈打つ（`.lv.next`）、そこへ自動スクロール。クリア済みワールドと、まだ来ていないワールドは見出しだけにたたむ（タップで開く）。星は見出しにワールド別に出す。
 - プレイ: 丸ボタン 44px、2 行目は 1 行（ベスト星のピルは削除。条件はクリア画面へ）、下のボタン 6 つは 3×2 の格子で 44px 以上。クリア画面に「あと N 回へらすと ★3」と次の面の名前。
 - しましまの扉が初めて出る面で 1 度だけ説明シート（`InvIntro`）。保存は `kage-loop:last:v1`（最後に遊んだ面）と `kage-loop:seen:v1`（見た説明）。
