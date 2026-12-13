@@ -15,7 +15,7 @@ export const newPlay = (b: Board): Play => ({ ghosts: [], cur: [b.start], won: f
 
 export type StepResult =
   | { kind: 'ok'; play: Play; committed: boolean }
-  | { kind: 'blocked'; reason: 'wall' | 'door' };
+  | { kind: 'blocked'; reason: 'wall' | 'door' | 'time' };
 
 /** 現在の時刻（このループで使った手数） */
 export const timeOf = (p: Play): number => p.cur.length - 1;
@@ -28,6 +28,8 @@ export function occNow(b: Board, p: Play): number {
 export function step(b: Board, p: Play, dir: Dir): StepResult {
   if (p.won) return { kind: 'blocked', reason: 'wall' };
   const t = timeOf(p);
+  // 1 ループは T 手まで。「前のループへ」で T 手使い切った動きに戻ったときも、T+1 手目は打てない
+  if (t >= b.T) return { kind: 'blocked', reason: 'time' };
   const pos = p.cur[t];
   const masks = ghostMasks(b, p.ghosts);
   const occ = occAt(b, masks, t, pos);

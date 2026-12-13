@@ -6,7 +6,12 @@ export type Stars = Record<string, 1 | 2 | 3>;
 export function loadStars(): Stars {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Stars) : {};
+    const v: unknown = raw ? JSON.parse(raw) : {};
+    // 壊れた値でホームが真っ白にならないよう、1〜3 の数だけ拾う
+    const out: Stars = {};
+    if (v && typeof v === 'object' && !Array.isArray(v))
+      for (const [k, s] of Object.entries(v as Record<string, unknown>)) if (s === 1 || s === 2 || s === 3) out[k] = s;
+    return out;
   } catch {
     return {};
   }

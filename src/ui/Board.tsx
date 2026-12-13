@@ -1,6 +1,6 @@
 import { type Board as B, doorOpen, ghostMasks, plateBit } from '../game/engine';
 import { ghostAt, type Play, timeOf } from '../game/play';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 import { IMG } from './assets';
 
@@ -28,9 +28,11 @@ export function viewOf(b: B): View {
     const x = i % b.w, y = Math.floor(i / b.w);
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   });
-  // まわりは 0.4 マスだけ壁を見せる（小数でよい。位置はすべて割合で置く）
+  // まわりは 0.4 マスだけ壁を見せる（小数でよい。位置はすべて割合で置く）。
+  // 上だけは 0.6 マス: 立ち絵はマスより 0.5 マスほど上にはみ出すので、上の段で頭が切れないように
   const P = 0.4;
-  const v = { x0: x0 - P, y0: y0 - P, w: x1 - x0 + 1 + 2 * P, h: y1 - y0 + 1 + 2 * P };
+  const PT = 0.6;
+  const v = { x0: x0 - P, y0: y0 - PT, w: x1 - x0 + 1 + 2 * P, h: y1 - y0 + 1 + P + PT };
   viewCache.set(b, v);
   return v;
 }
@@ -107,7 +109,22 @@ export function BoardView({ b, p, shake, answer }: { b: B; p: Play; shake: boole
   const v = viewOf(b);
   const pct = (n: number, d: number) => `${(n * 100) / d}%`;
   const pos = (i: number) => ({ x: i % b.w, y: Math.floor(i / b.w) });
-  const mark = (k: number) => <span className="link-mark">{LINK_SHAPES[k]}</span>;
+  // 目印は人の絵に隠れないよう、マスとは別に一番上の層に置く
+  const marks: ReactNode[] = [];
+  const mark = (k: number, i: number, dim = false) => {
+    const { x, y } = pos(i);
+    marks.push(
+      <span
+        key={`m${i}`}
+        className={`link-mark${dim ? ' dim' : ''}`}
+        style={{ left: pct(x - v.x0 + 0.03, v.w), top: pct(y - v.y0 + 0.03, v.h), width: pct(0.3, v.w), ['--lc' as string]: LINK_COLORS[k] }}
+        aria-hidden
+      >
+        {LINK_SHAPES[k]}
+      </span>,
+    );
+    return null;
+  };
 
   // 向き: 最後に左右へ動いた向きを覚えておく（上下・待つでは変えない）
   const faceRef = useRef<Record<string, number>>({});
@@ -136,7 +153,7 @@ export function BoardView({ b, p, shake, answer }: { b: B; p: Play; shake: boole
       return (
         <div key={i} className={`cell floor plate${on ? ' on' : ''}`} style={{ ...style, ['--lc' as string]: LINK_COLORS[k] }}>
           <img className="prop plate-img" src={IMG.plate[k]} alt="" draggable={false} />
-          {mark(k)}
+          {mark(k, i)}
         </div>
       );
     }
@@ -154,7 +171,7 @@ export function BoardView({ b, p, shake, answer }: { b: B; p: Play; shake: boole
         <div key={i} className={`cell floor door${inv ? ' inv' : ''}${open ? ' open' : ''}`} style={{ ...style, ['--lc' as string]: LINK_COLORS[k] }}>
           <img className="prop gate-img" src={IMG.gate[k]} alt="" draggable={false} />
           {inv && <span className="inv-mark" />}
-          {mark(k)}
+          {mark(k, i, open)}
         </div>
       );
     }
@@ -218,6 +235,7 @@ export function BoardView({ b, p, shake, answer }: { b: B; p: Play; shake: boole
       <div key={`me-${p.loops}`} className={`ent me${p.won ? ' won' : ''}`} style={entStyle(me)}>
         <img className="sprite" src={p.won ? IMG.heroCheer : IMG.hero} alt="" draggable={false} style={{ transform: meFace < 0 ? 'scaleX(-1)' : undefined }} />
       </div>
+      {marks}
     </div>
   );
 }

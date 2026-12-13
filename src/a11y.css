@@ -8,3 +8,9 @@ html { overscroll-behavior: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* 動きを減らす設定でも「N 回目が かげに」は読めるだけ出す（透明度だけ） */
+@media (prefers-reduced-motion: reduce) {
+  .rewind-text { animation: rewind-fade 1.2s ease-out forwards !important; animation-duration: 1.2s !important; }
+  @keyframes rewind-fade { 0%, 70% { opacity: 1; } to { opacity: 0; } }
+}

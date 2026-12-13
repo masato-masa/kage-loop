@@ -23,7 +23,8 @@ function ac(): AudioContext | null {
   if (muted) return null;
   try {
     ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    // iOS は電話などで 'interrupted' になることがある。running 以外ならいつでも戻す
+    if (ctx.state !== 'running') void ctx.resume();
     return ctx;
   } catch {
     return null;

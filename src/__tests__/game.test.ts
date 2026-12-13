@@ -34,6 +34,22 @@ describe('ルール', () => {
     expect(w.kind === 'blocked' && w.reason === 'wall').toBe(true);
   });
 
+  it('前のループへ で T 手使い切った動きに戻っても、T+1 手目は打てない', () => {
+    const b = lv(['#######', '#S...E#', '#######'], 3);
+    let p = newPlay(b);
+    for (const d of [0, 0, 0] as const) {
+      const r = step(b, p, d);
+      if (r.kind === 'ok') p = r.play;
+    }
+    expect(p.ghosts.length).toBe(1);
+    p = backLoop(p);
+    expect(p.cur.length - 1).toBe(3);
+    const r = step(b, p, 4);
+    expect(r.kind === 'blocked' && r.reason === 'time').toBe(true);
+    // かげにするで次のループへは進める
+    expect(endLoop(p).ghosts.length).toBe(1);
+  });
+
   it('T 手でループが終わり、かげになる', () => {
     const b = lv(['#######', '#S...E#', '#######'], 3);
     let p = newPlay(b);

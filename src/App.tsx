@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { type Dir, parse } from './game/engine';
 import { ALL_LEVELS, WORLDS } from './game/levels';
-import { backLoop, endLoop, newPlay, type Play, resetLoop, starsFor, step, timeOf, undo } from './game/play';
-import { ghostMasks, plateBit } from './game/engine';
+import { backLoop, endLoop, newPlay, onPlate, type Play, resetLoop, starsFor, step, timeOf, undo } from './game/play';
+import { doorOpen, ghostMasks, plateBit } from './game/engine';
 import { IMG } from './ui/assets';
 import solutions from './game/solutions.json';
 import { BoardView, Minimap, Timeline, viewOf } from './ui/Board';
@@ -17,6 +17,27 @@ const UNLOCK_ALL = QS.has('all');
 type Screen = { name: 'home' } | { name: 'play'; idx: number };
 
 const Star = ({ on }: { on: boolean }) => <span className={`star${on ? ' on' : ''}`}>★</span>;
+
+/** 説明・設定のシート。Esc と外側のタップで閉じる。開いている間は盤のキー操作を止める（Game 側で .modal を見る）。 */
+function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="modal" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) {
   const total = ALL_LEVELS.length;
@@ -113,8 +134,7 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
 function Settings({ onClose }: { onClose: () => void }) {
   const [, force] = useState(0);
   return (
-    <div className="modal" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <Modal label="設定" onClose={onClose}>
         <h3>設定</h3>
         <div className="sheet-row">
           <span>効果音・BGM</span>
@@ -138,26 +158,31 @@ function Settings({ onClose }: { onClose: () => void }) {
             }
           }}
         >
-          テスト用（きろくを ぜんぶ けす）
+          きろくを ぜんぶ けす
         </button>
-        <button className="primary" onClick={onClose}>
+        <button className="primary sheet-close" onClick={onClose}>
           とじる
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
-function Help({ onClose }: { onClose: () => void }) {
+function Help({ onClose, hint }: { onClose: () => void; hint?: string }) {
   return (
-    <div className="modal" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <Modal label="あそびかた" onClose={onClose}>
         <h3>あそびかた</h3>
+        {hint && (
+          <p className="help-hint">
+            <b>この面のヒント</b>
+            {hint}
+          </p>
+        )}
         <ul>
           <li>1 ループは決まった手数。上下左右に 1 マス動くか、その場で待つ。</li>
           <li>
-            ループが終わると、あなたの動きが<b>かげ</b>になって、次のループで同じ時刻に同じ道を歩く。かげは終わった場所に立ち続ける。
+            「<b>かげにする</b>」を押すか手数を使い切ると、あなたの動きが<b>かげ</b>になって、次のループで同じ時刻に同じ道を歩く。かげは終わった場所に立ち続ける。
           </li>
+          <li>「前のループへ」で、直前のかげを自分の動きに戻せる。何度でもやり直せる。</li>
           <li>
             <b>スイッチ</b>（床の丸）にかげか自分が乗っている間だけ、同じ色の<b>扉</b>が開く。
           </li>
@@ -169,20 +194,19 @@ function Help({ onClose }: { onClose: () => void }) {
             盤の下の<b>タイムライン</b>は、かげがスイッチを踏んでいる時刻が光る。白い枠がいまの時刻。かげの<b>次の一歩</b>は盤に小さな番号で出る。
           </li>
           <li>色ごとに ● ▲ ■ の目印がついている。スイッチと扉は同じ目印どうしが対。</li>
+          <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・R やり直す・Q 前のループへ</li>
         </ul>
-        <button className="primary" onClick={onClose}>
+        <button className="primary sheet-close" onClick={onClose}>
           とじる
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
 /** しましまの扉の初見説明（その扉が初めて出る面で 1 度だけ） */
 function InvIntro({ onClose }: { onClose: () => void }) {
   return (
-    <div className="modal" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <Modal label="しましまの扉" onClose={onClose}>
         <h3>しましまの扉</h3>
         <div className="inv-demo" aria-hidden>
           <div className="inv-pair">
@@ -211,19 +235,17 @@ function InvIntro({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p>ふつうの扉と<b>反対</b>。同じ色のスイッチが<b>空いている間だけ</b>開く。かげを置きっぱなしにすると閉じたままになる。</p>
-        <button className="primary" onClick={onClose}>
+        <button className="primary sheet-close" onClick={onClose}>
           わかった
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
 /** ワープ床の初見説明（その床が初めて出る面で 1 度だけ） */
 function WarpIntro({ onClose }: { onClose: () => void }) {
   return (
-    <div className="modal" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+    <Modal label="ワープの渦" onClose={onClose}>
         <h3>ワープの渦</h3>
         <div className="inv-demo" aria-hidden>
           <div className="inv-pair">
@@ -239,11 +261,10 @@ function WarpIntro({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p>渦に入ると、同じ手の中でもう片方の渦に出る。<b>かげも同じ</b>に動く。</p>
-        <button className="primary" onClick={onClose}>
+        <button className="primary sheet-close" onClick={onClose}>
           わかった
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -284,46 +305,74 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     toastTimer.current = window.setTimeout(() => setToast(''), 1500);
   }, []);
 
+  // 盤の扉のマス（開け閉めの音を、実際に扉の向きが変わったときだけ鳴らすため）
+  const doorCells = useMemo(() => b.cells.flatMap((c, i) => (/[A-C1-3]/.test(c) ? [i] : [])), [b]);
+  const occOf = (q: Play) => {
+    const tt = Math.min(timeOf(q), b.T);
+    return ghostMasks(b, q.ghosts)[tt] | plateBit(b.cells[q.cur[q.cur.length - 1]]);
+  };
+
+  /** 1 手動かす。戻り値: ループが終わって かげになったか（3手待つ を止めるため） */
   const move = useCallback(
-    (d: Dir) => {
+    (d: Dir): boolean => {
       const cur = pRef.current;
       const r = step(b, cur, d);
       if (r.kind === 'blocked') {
-        if (cur.won) return;
+        if (cur.won) return true;
         sfx.blocked();
         setShake(true);
         window.setTimeout(() => setShake(false), 280);
-        if (r.reason === 'door') say('扉が閉まっている。スイッチを踏んだかげが要る。');
-        return;
+        if (r.reason === 'time') say('このループの手数を使い切った。「かげにする」で次のループへ。');
+        else if (r.reason === 'door') {
+          const me = cur.cur[cur.cur.length - 1];
+          const to = me + [0, -b.w, b.w, -1, 1][d];
+          const c = b.cells[to] ?? '';
+          say(/[1-3]/.test(c) ? 'しましまの扉は、同じ印のスイッチに だれかが乗っている間は閉じている。' : '扉が閉まっている。同じ印のスイッチに だれかが乗ると開く。');
+        }
+        return true;
       }
       const next = r.play;
-      // 扉・スイッチの音
-      const m0 = ghostMasks(b, cur.ghosts);
-      const t0 = timeOf(cur);
-      const occBefore = m0[t0] | plateBit(b.cells[cur.cur[t0]]);
-      const m1 = ghostMasks(b, next.ghosts);
-      const t1 = Math.min(timeOf(next), b.T);
-      const occAfter = m1[t1] | plateBit(b.cells[next.cur[next.cur.length - 1]]);
+      // 扉が実際に開いた・閉じたときだけ扉の音
+      const o0 = occOf(cur);
+      const o1 = occOf(next);
+      let opened = false;
+      let closed = false;
+      for (const i of doorCells) {
+        const a = doorOpen(b.cells[i], o0);
+        const z = doorOpen(b.cells[i], o1);
+        if (!a && z) opened = true;
+        if (a && !z) closed = true;
+      }
       if (r.committed) {
         sfx.record();
         setFlash((n) => n + 1);
       } else if (next.won) sfx.win();
-      else if (occAfter !== occBefore) (occAfter & ~occBefore ? sfx.doorOpen : sfx.doorClose)();
+      else if (opened) sfx.doorOpen();
+      else if (closed) sfx.doorClose();
       else sfx.step();
       pRef.current = next;
       setP(next);
+      return r.committed || next.won;
     },
-    [b, say],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [b, say, doorCells],
   );
 
+  // 3手待つ: ループの終わりをまたがない。面を離れたら止める
   const waiting = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const waitN = useCallback(
     async (n: number) => {
       if (waiting.current) return;
       waiting.current = true;
-      for (let i = 0; i < n; i++) {
-        if (pRef.current.won) break;
-        move(0);
+      for (let i = 0; i < n && alive.current; i++) {
+        if (move(0)) break;
         await new Promise((r) => window.setTimeout(r, 140));
       }
       waiting.current = false;
@@ -331,9 +380,31 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     [move],
   );
 
+  const doEndLoop = useCallback(() => {
+    const cur = pRef.current;
+    const next = endLoop(cur);
+    if (next === cur) return;
+    sfx.record();
+    setFlash((n) => n + 1);
+    pRef.current = next;
+    setP(next);
+  }, []);
+  const doReset = useCallback(() => {
+    const next = resetLoop(pRef.current);
+    pRef.current = next;
+    setP(next);
+  }, []);
+  const doBackLoop = useCallback(() => {
+    const next = backLoop(pRef.current);
+    pRef.current = next;
+    setP(next);
+  }, []);
+
   const doUndo = useCallback(() => {
     sfx.undo();
-    setP(undo(pRef.current));
+    const next = undo(pRef.current);
+    pRef.current = next;
+    setP(next);
   }, []);
 
   // 横長の盤は、主人公が真ん中に来るように横スクロールで追う
@@ -372,44 +443,96 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     const el = stageRef.current;
     if (!el) return;
     const upd = () => {
-      setVp(el.scrollWidth > el.clientWidth + 4 ? { l: el.scrollLeft / el.scrollWidth, w: el.clientWidth / el.scrollWidth } : null);
+      const nv = el.scrollWidth > el.clientWidth + 4 ? { l: el.scrollLeft / el.scrollWidth, w: el.clientWidth / el.scrollWidth } : null;
+      setVp((o) => (o === nv || (o && nv && Math.abs(o.l - nv.l) < 0.002 && Math.abs(o.w - nv.w) < 0.002) ? o : nv));
       el.dataset.l = el.scrollLeft > 4 ? '1' : '';
       el.dataset.r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4 ? '1' : '';
     };
     upd();
     el.addEventListener('scroll', upd, { passive: true });
     window.addEventListener('resize', upd);
+    // 盤の大きさは容器で決まるので、容器の大きさが変わったときも測り直す
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
     return () => {
       el.removeEventListener('scroll', upd);
       window.removeEventListener('resize', upd);
+      ro.disconnect();
     };
   }, [b.w, level.id]);
 
   // クリアしたら記録
   useEffect(() => {
-    if (p.won && !savedRef.current) {
+    if (!p.won) {
+      savedRef.current = false; // 「もういちど」のあとも、また記録できるように
+      return;
+    }
+    if (!savedRef.current) {
       savedRef.current = true;
       onStars(saveStar(level.id, starsFor(p.loops, level.par)));
     }
   }, [p.won, p.loops, level, onStars]);
 
+  // クリアの画面は、出口で喜ぶ主人公を少し見せてから出す
+  const [showWin, setShowWin] = useState(false);
+  useEffect(() => {
+    if (!p.won) {
+      setShowWin(false);
+      return;
+    }
+    const id = window.setTimeout(() => setShowWin(true), 650);
+    return () => window.clearTimeout(id);
+  }, [p.won]);
+
+  // 「最初から」は、かげがあるときは 2 度押しで確かめる
+  const [armReset, setArmReset] = useState(false);
+  useEffect(() => {
+    if (!armReset) return;
+    const id = window.setTimeout(() => setArmReset(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [armReset]);
+  const doRestart = () => {
+    if (pRef.current.ghosts.length > 0 && !armReset) {
+      setArmReset(true);
+      return;
+    }
+    setArmReset(false);
+    const next = newPlay(b);
+    pRef.current = next;
+    setP(next);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // シートが開いている間・修飾キーつき・ボタンの上の Space/Enter は、盤を動かさない
+      if (document.querySelector('.modal') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement | null)?.closest?.('button')) return;
       const map: Record<string, Dir> = { ArrowUp: 1, w: 1, ArrowDown: 2, s: 2, ArrowLeft: 3, a: 3, ArrowRight: 4, d: 4, ' ': 0 };
       const d = map[e.key];
       if (d !== undefined) {
         e.preventDefault();
         move(d);
       } else if (e.key === 'z' || e.key === 'Backspace') doUndo();
+      else if (e.key === 'e') doEndLoop();
+      else if (e.key === 'r') doReset();
+      else if (e.key === 'q') doBackLoop();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, doUndo]);
+  }, [move, doUndo, doEndLoop, doReset, doBackLoop]);
 
   // スワイプ
   const sw = useRef<{ x: number; y: number } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     sw.current = { x: e.clientX, y: e.clientY };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* 無視 */
+    }
+  };
+  const onCancel = () => {
+    sw.current = null;
   };
   const onUp = (e: React.PointerEvent) => {
     const s = sw.current;
@@ -425,6 +548,29 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
   const left = b.T - t;
   const earned = starsFor(p.loops, level.par);
   const last = idx === ALL_LEVELS.length - 1;
+
+  // 盤の下の一言。1-1 だけは、いまの状態に合わせた手引き（かげの考え方を 1 歩ずつ）
+  const tut = level.id === '1-1' && !p.won;
+  const onSwitch = onPlate(b, p) !== 0;
+  const guide = tut
+    ? p.ghosts.length === 0
+      ? onSwitch
+        ? 'スイッチの上で「かげにする」。いまの動きが かげになって残る。'
+        : 'まず、青いスイッチ（●）まで あるこう。'
+      : 'さっきの あなたが かげになって、スイッチを押さえている。扉をぬけて出口へ。'
+    : level.hint;
+  const pulseGhost = tut && p.ghosts.length === 0 && onSwitch;
+
+  // こたえの動きを、記号の列で見せる（いつ待つかが分かるように）
+  const ansPath = ans !== null && sol ? sol[ans] : null;
+  const ansSteps = ansPath
+    ? ansPath.slice(1).map((q, i) => {
+        const dlt = q - ansPath[i];
+        return dlt === 0 ? '待' : dlt === 1 ? '→' : dlt === -1 ? '←' : dlt === b.w ? '↓' : dlt === -b.w ? '↑' : '渦';
+      })
+    : [];
+  const ansLive = ans !== null && ans === p.ghosts.length && !p.won;
+  const allStars = p.won ? Object.values(loadStars()).reduce((a, s) => a + s, 0) : 0;
 
   return (
     <div className="play">
@@ -447,7 +593,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       </header>
       <div className="status">
         <span className="pill">
-          ループ <b>{p.loops}</b> / <span className="par">めやす {level.par}</span>
+          ループ <b>{p.loops}</b> <span className="par">・ ★3は {level.par} 回まで</span>
         </span>
         <span className="pill clock">
           のこり <b>{left}</b> 手
@@ -455,7 +601,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       </div>
 
       <div className="stage-wrap">
-        <div className="stage" ref={stageRef} onPointerDown={onDown} onPointerUp={onUp}>
+        <div className="stage" ref={stageRef} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel}>
           <BoardView b={b} p={p} shake={shake} answer={ans !== null && sol ? sol[ans] : null} />
         </div>
         {vp && <Minimap b={b} p={p} t={t} vp={vp} />}
@@ -465,9 +611,13 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
             <span className="rewind-text">{p.loops - 1} 回目が かげに</span>
           </div>
         )}
-        {toast && <div className="toast">{toast}</div>}
-        {level.hint && p.loops === 1 && t === 0 && <div className="hint">{level.hint}</div>}
+        {toast && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
       </div>
+      {guide && <p className={`hint${tut ? ' tut' : ''}`}>{guide}</p>}
 
       <Timeline b={b} p={p} />
 
@@ -496,58 +646,56 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
         <button onClick={doUndo} disabled={t === 0}>
           <span className="ic">↶</span>1手もどす
         </button>
-        <button onClick={() => setP((c) => resetLoop(c))} disabled={t === 0}>
+        <button onClick={doReset} disabled={t === 0}>
           <span className="ic">↺</span>やり直す
         </button>
-        <button
-          className="ghost-btn"
-          onClick={() => {
-            sfx.record();
-            const cur = pRef.current;
-            const next = endLoop(cur);
-            if (next !== cur) setFlash((n) => n + 1);
-            setP(next);
-          }}
-          disabled={t === 0}
-        >
+        <button className={`ghost-btn${pulseGhost ? ' pulse' : ''}`} onClick={doEndLoop} disabled={t === 0}>
           <img src={IMG.ghost} alt="" draggable={false} />
           かげにする
         </button>
-        <button onClick={() => setP((c) => backLoop(c))} disabled={p.ghosts.length === 0} style={p.ghosts.length === 0 ? { visibility: 'hidden' } : undefined}>
+        <button onClick={doBackLoop} disabled={p.ghosts.length === 0}>
           <span className="ic">⇠</span>前のループへ
         </button>
-        <button onClick={() => setP(newPlay(b))} style={p.ghosts.length === 0 && t === 0 ? { visibility: 'hidden' } : undefined}>
-          <span className="ic">⇤</span>最初から
+        <button className={armReset ? 'armed' : ''} onClick={doRestart} disabled={p.ghosts.length === 0 && t === 0}>
+          <span className="ic">⇤</span>
+          {armReset ? 'もう一度で最初から' : '最初から'}
         </button>
-        {sol && (
-          <button className="answer-btn" onClick={() => setAns(ans === null ? 0 : null)}>
-            {ans === null ? 'こたえをみる' : 'こたえをとじる'}
-          </button>
-        )}
+        <button className="answer-btn" onClick={() => setAns(ans === null ? 0 : null)} disabled={!sol}>
+          {ans === null ? 'こたえをみる' : 'こたえをとじる'}
+        </button>
       </div>
       {ans !== null && sol && (
         <div className="answer-bar">
-          <button disabled={ans === 0} onClick={() => setAns(ans - 1)}>
+          <button disabled={ans === 0} onClick={() => setAns(ans - 1)} aria-label="前のループのこたえ">
             ‹
           </button>
-          <span>
-            こたえ {ans + 1} / {sol.length} ループ目{ans === sol.length - 1 ? '（出口へ）' : '（かげになる動き）'}
-          </span>
-          <button disabled={ans === sol.length - 1} onClick={() => setAns(ans + 1)}>
+          <div className="ans-body">
+            <span>
+              こたえ {ans + 1} / {sol.length} ループ目{ans === sol.length - 1 ? '（出口へ）' : '（かげになる動き）'}
+            </span>
+            <span className="ans-steps" aria-label={ansSteps.join(' ')}>
+              {ansSteps.map((s, i) => (
+                <i key={i} className={`${s === '待' ? 'w' : ''}${ansLive && i === t ? ' now' : ''}${ansLive && i < t ? ' done' : ''}`}>
+                  {s}
+                </i>
+              ))}
+            </span>
+          </div>
+          <button disabled={ans === sol.length - 1} onClick={() => setAns(ans + 1)} aria-label="次のループのこたえ">
             ›
           </button>
         </div>
       )}
 
-      {p.won && (
+      {p.won && showWin && (
         <div className="modal win">
           <div className="confetti" aria-hidden>
             {Array.from({ length: 28 }, (_, i) => (
               <i key={i} style={{ ['--x' as string]: `${(i * 37) % 100}%`, ['--d' as string]: `${(i % 7) * 0.12}s`, ['--c' as string]: ['#ffd479', '#59b4ff', '#7ee08a', '#ffb84d', '#ff8fb0'][i % 5], ['--r' as string]: `${(i * 53) % 360}deg` }} />
             ))}
           </div>
-          <div className="sheet">
-            <h3>クリア！</h3>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="クリア">
+            <h3>{last && allStars > 0 ? 'ぜんぶの面をクリア！' : 'クリア！'}</h3>
             <div className="big-stars">
               {[1, 2, 3].map((n) => (
                 <Star key={n} on={n <= earned} />
@@ -564,9 +712,13 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
                   : `あと ${p.loops - level.par} 回へらすと ★3（${level.par} 回以内）`}
               </span>
             </p>
-            {!last && (
+            {!last ? (
               <p className="par">
                 つぎ: <b>{ALL_LEVELS[idx + 1].id}</b> {ALL_LEVELS[idx + 1].name}
+              </p>
+            ) : (
+              <p className="par">
+                あつめた星 ★ {allStars} / {ALL_LEVELS.length * 3}
               </p>
             )}
             <div className="row">
@@ -584,7 +736,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           </div>
         </div>
       )}
-      {help && <Help onClose={() => setHelp(false)} />}
+      {help && <Help onClose={() => setHelp(false)} hint={level.hint} />}
       {warpIntro && !help && !invIntro && (
         <WarpIntro
           onClose={() => {
