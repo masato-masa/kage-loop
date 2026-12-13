@@ -6,7 +6,7 @@ import { backLoop, endLoop, newPlay, type Play, resetLoop, starsFor, step, timeO
 import { ghostMasks, plateBit } from './game/engine';
 import { IMG } from './ui/assets';
 import solutions from './game/solutions.json';
-import { BoardView, Minimap } from './ui/Board';
+import { BoardView, Minimap, Timeline, viewOf } from './ui/Board';
 import { isMuted, setMuted, sfx, startBgm, stopBgm } from './ui/sound';
 import { clearStars, hasSeen, loadLast, loadStars, markSeen, saveLast, saveStar, type Stars } from './ui/storage';
 
@@ -165,6 +165,10 @@ function Help({ onClose }: { onClose: () => void }) {
             <b>しましまの扉</b>は逆。同じ色のスイッチが<b>空いている間だけ</b>開く。
           </li>
           <li>かげは自分にぶつからない。出口に着けばクリア。ループが少ないほど星が多い。</li>
+          <li>
+            盤の下の<b>タイムライン</b>は、かげがスイッチを踏んでいる時刻が光る。白い枠がいまの時刻。かげの<b>次の一歩</b>は盤に小さな番号で出る。
+          </li>
+          <li>色ごとに ● ▲ ■ の目印がついている。スイッチと扉は同じ目印どうしが対。</li>
         </ul>
         <button className="primary" onClick={onClose}>
           とじる
@@ -306,7 +310,6 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       } else if (next.won) sfx.win();
       else if (occAfter !== occBefore) (occAfter & ~occBefore ? sfx.doorOpen : sfx.doorClose)();
       else sfx.step();
-      if (r.committed) say(`${cur.loops} 回目がかげになった`);
       pRef.current = next;
       setP(next);
     },
@@ -334,13 +337,14 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
   }, []);
 
   // 横長の盤は、主人公が真ん中に来るように横スクロールで追う
-  const meX = p.cur[p.cur.length - 1] % b.w;
+  const view = viewOf(b);
+  const meX = (p.cur[p.cur.length - 1] % b.w) - view.x0;
   // 描画の前にスクロールを合わせる（useEffect だと、主人公が先に動いて 1 フレームだけ画面外になる）
   useLayoutEffect(() => {
     const el = stageRef.current;
     const board = el?.querySelector<HTMLElement>('.board');
     if (!el || !board || board.offsetWidth <= el.clientWidth) return;
-    const cell = board.offsetWidth / b.w;
+    const cell = board.offsetWidth / view.w;
     const target = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, (meX + 0.5) * cell - el.clientWidth / 2));
     // ループの頭に戻るような大きなジャンプは即座に。それ以外は毎フレーム近づける（連打しても遅れない）
     const heroX = (meX + 0.5) * cell - el.scrollLeft;
@@ -360,7 +364,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [meX, b.w, p.loops]);
+  }, [meX, view.w, p.loops]);
 
   // 盤が見切れている側を縁のぼかしで知らせ、ミニマップの窓を動かす
   const [vp, setVp] = useState<{ l: number; w: number } | null>(null);
@@ -446,12 +450,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           ループ <b>{p.loops}</b> / <span className="par">めやす {level.par}</span>
         </span>
         <span className="pill clock">
-          <span className="pips">
-            {Array.from({ length: b.T }, (_, i) => (
-              <i key={i} className={i < t ? 'used' : ''} />
-            ))}
-          </span>
-          のこり <b>{left}</b>
+          のこり <b>{left}</b> 手
         </span>
       </div>
 
@@ -460,10 +459,17 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           <BoardView b={b} p={p} shake={shake} answer={ans !== null && sol ? sol[ans] : null} />
         </div>
         {vp && <Minimap b={b} p={p} t={t} vp={vp} />}
-        {flash > 0 && <div key={flash} className="record-flash" />}
+        {flash > 0 && (
+          <div key={flash} className="rewind" aria-hidden>
+            <span className="rewind-ring" />
+            <span className="rewind-text">{p.loops - 1} 回目が かげに</span>
+          </div>
+        )}
         {toast && <div className="toast">{toast}</div>}
         {level.hint && p.loops === 1 && t === 0 && <div className="hint">{level.hint}</div>}
       </div>
+
+      <Timeline b={b} p={p} />
 
       <div className="pad">
         <button onClick={() => move(1)} aria-label="上" className="up">
@@ -488,19 +494,30 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
 
       <div className="actions">
         <button onClick={doUndo} disabled={t === 0}>
-          1手もどす
+          <span className="ic">↶</span>1手もどす
         </button>
         <button onClick={() => setP((c) => resetLoop(c))} disabled={t === 0}>
-          やり直す
+          <span className="ic">↺</span>やり直す
         </button>
-        <button onClick={() => (sfx.record(), setP(endLoop(pRef.current)))} disabled={t === 0}>
+        <button
+          className="ghost-btn"
+          onClick={() => {
+            sfx.record();
+            const cur = pRef.current;
+            const next = endLoop(cur);
+            if (next !== cur) setFlash((n) => n + 1);
+            setP(next);
+          }}
+          disabled={t === 0}
+        >
+          <img src={IMG.ghost} alt="" draggable={false} />
           かげにする
         </button>
         <button onClick={() => setP((c) => backLoop(c))} disabled={p.ghosts.length === 0} style={p.ghosts.length === 0 ? { visibility: 'hidden' } : undefined}>
-          前のループへ
+          <span className="ic">⇠</span>前のループへ
         </button>
         <button onClick={() => setP(newPlay(b))} style={p.ghosts.length === 0 && t === 0 ? { visibility: 'hidden' } : undefined}>
-          最初から
+          <span className="ic">⇤</span>最初から
         </button>
         {sol && (
           <button className="answer-btn" onClick={() => setAns(ans === null ? 0 : null)}>
