@@ -22,3 +22,8 @@ Claude Code Game Studios 1.3.0 をリポジトリに入れ、/adopt・/project-s
 ## 証拠
 - 変更前: production/qa/evidence/before/ 、変更後: production/qa/evidence/after/
 - レビュー: design/gdd/reviews/, design/ux/ux-review-2026-12-13.md, production/reviews/code-review-2026-12-13.md
+
+## 2026-12-14 追記: 相談していた 3 点を反映（ユーザーの了承済み）
+- 並べ替え: はじめ → つながる → ちいさな へや → しましま → さんにん（旧 6-1 を合流）→ ひろば → ワープ → からまる → ゆきどまり。番号は振り直し、記録は新しい番号へ移す（旧 5-4 だけは新しい盤なので移さない）。
+- 旧 5-4 → 新 3-4: 5-1 の色違いだった盤を、6×5 の新しい盤に作り替え（扉・スイッチはどれも外すと解けないか、ループ数が変わる）。
+- ヒント: 6-6（旧 7-6）・9-3・9-4 に追加。これで par 4 の面はすべてヒントあり。

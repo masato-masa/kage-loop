@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { canExit, ghostMasks, occAt, parse, solve, target, verify } from '../game/engine';
 import { ALL_LEVELS } from '../game/levels';
+import { migrateId } from '../ui/storage';
 import { backLoop, commit, endLoop, newPlay, step, undo } from '../game/play';
 import solutions from '../game/solutions.json';
 
@@ -120,4 +121,22 @@ describe('こたえ（solutions.json）', () => {
       expect(p.won, `${level.id} が答えで解けない`).toBe(true);
     }
   }, 60_000);
+});
+
+
+describe('2026-12-14 の並べ替えで記録を移す', () => {
+  const ids = new Set(ALL_LEVELS.map((l) => l.id));
+  const OLD = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '2-4', '3-1', '3-2', '3-3', '4-1', '4-2', '5-1', '5-2', '5-3', '5-4', '6-1',
+    '7-1', '7-2', '7-3', '7-4', '7-5', '7-6', '8-1', '8-2', '8-3', '8-4', '9-1', '9-2', '9-3', '9-4', '10-1', '10-2', '10-3', '10-4'];
+  it('旧 35 面の番号はすべて今ある面に移る（作り替えた旧 5-4 だけは移さない）', () => {
+    const moved = OLD.map(migrateId);
+    expect(migrateId('5-4')).toBeNull();
+    for (const n of moved) if (n !== null) expect(ids.has(n)).toBe(true);
+    expect(new Set(moved.filter(Boolean)).size).toBe(34);
+  });
+  it('名前で見ても同じ面に移る', () => {
+    expect(migrateId('6-1')).toBe('5-3'); // みっつの かげ
+    expect(migrateId('10-4')).toBe('7-4'); // うずの ドミノ
+    expect(migrateId('3-1')).toBe('4-1'); // おきっぱなしは だめ
+  });
 });

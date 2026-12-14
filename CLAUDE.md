@@ -123,3 +123,8 @@ elsewhere in the repo, so they are restated here rather than lost:
 - 元の版: ブランチ `original-before-gamestudio`（main）と `original-before-gamestudio-pages`（公開ページの中身）。戻すときは main をそこへ戻して `npm run deploy`。
 - 盤の下に `Timeline`（`src/ui/Board.tsx`。かげが踏んでいるスイッチを時刻ごとに）、盤に「かげの次の一歩」、色ごとの形 ● ▲ ■（`LINK_SHAPES`）。
 - 盤は床の範囲＋0.4 マスだけ表示（`viewOf`）。位置はすべて割合なので小数でよい。スクロール・ミニマップも `viewOf` 基準。
+
+### 面の並べ替え（2026-12-14、ユーザーの了承済み）
+- ワールド順: はじめ → つながる → ちいさな へや → しましま → さんにん（旧 6-1 を合流）→ ひろば → ワープ → からまる → ゆきどまり。番号は振り直した。
+- 保存の鍵は `kage-loop:stars:v2` / `last:v2`。旧番号→新番号は `src/ui/storage.ts` の `OLD_TO_NEW`（テストあり）。面を足す・並べ替えるときはここも直す。
+- 旧 5-4（5-1 の色違い）は新しい盤 3-4 に差し替え。6-6・9-3・9-4 にヒントを足し、これで par 4 の面はすべてヒントあり。
