@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { type Dir, parse } from './game/engine';
 import { ALL_LEVELS, WORLDS } from './game/levels';
-import { endLoop, newPlay, onPlate, type Play, step, timeOf, undoStep } from './game/play';
+import { endLoop, newPlay, onPlate, type Play, shadowsLeft, step, timeOf, undoStep } from './game/play';
 import { doorOpen, ghostMasks, plateBit } from './game/engine';
 import { IMG } from './ui/assets';
 import solutions from './game/solutions.json';
@@ -228,7 +228,7 @@ function Help({ onClose }: { onClose: () => void }) {
           <li>
             <b>しましまの扉</b>は逆。同じ色のスイッチが<b>空いている間だけ</b>開く。
           </li>
-          <li>かげは自分にぶつからない。出口に着けばクリア。使えるループの数と、1 ループの手数は面ごとに決まっている（上に「あと◯回」「あと◯手」）。最後のループは かげにできない。</li>
+          <li>かげは自分にぶつからない。出口に着けばクリア。かげにできる回数と、1 ループの手数は面ごとに決まっている（上の「かげ あと◯回」「残り手数 あと◯手」）。</li>
           <li>かげの<b>次の一歩</b>は盤に小さな番号で出る。</li>
           <li>こまったら「<b>ヒント</b>」。こたえも そこから見られる。左上の ‹ で面えらびへ。</li>
           <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・H ヒント</li>
@@ -561,7 +561,7 @@ function Game({ idx, onBack, onCleared, onNext }: { idx: number; onBack: () => v
 
   const t = timeOf(p);
   const left = b.T - t;
-  const loopsLeft = Math.max(0, level.par - p.loops + 1);
+  const ghostsLeft = shadowsLeft(p, level.par);
   const finalLoop = p.loops >= level.par;
   const last = idx === ALL_LEVELS.length - 1;
 
@@ -601,7 +601,7 @@ function Game({ idx, onBack, onCleared, onNext }: { idx: number; onBack: () => v
       </header>
       <div className="status">
         <span className={`pill${finalLoop ? ' last' : ''}`}>
-          ループ あと <b>{loopsLeft}</b> 回
+          かげ あと <b>{ghostsLeft}</b> 回
         </span>
         <span className="pill clock">
           残り手数 あと <b>{left}</b> 手

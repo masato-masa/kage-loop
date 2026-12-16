@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { canExit, ghostMasks, occAt, parse, solve, target, verify } from '../game/engine';
 import { ALL_LEVELS } from '../game/levels';
 import { migrateId } from '../ui/storage';
-import { backLoop, commit, endLoop, newPlay, step, undo, undoStep } from '../game/play';
+import { backLoop, commit, endLoop, newPlay, shadowsLeft, step, undo, undoStep } from '../game/play';
 import solutions from '../game/solutions.json';
 
 const lv = (rows: string[], T = 8) => parse({ id: 't', name: 't', T, par: 0, rows });
@@ -96,6 +96,28 @@ describe('ルール', () => {
     expect(p.loops).toBe(2);
     const r3 = step(b, p, 0, 2);
     expect(r3.kind === 'blocked' && r3.reason === 'out').toBe(true);
+  });
+
+  it('全面: 表示の「かげ あと◯回」と同じ回数だけ かげにでき、0 になったらもう かげにできない', () => {
+    for (const level of ALL_LEVELS) {
+      const b = parse(level);
+      let p = newPlay(b);
+      expect(shadowsLeft(p, level.par)).toBe(level.par - 1);
+      let made = 0;
+      for (;;) {
+        const before = shadowsLeft(p, level.par);
+        const r = step(b, p, 0, level.par);
+        if (r.kind !== 'ok') break;
+        p = r.play;
+        const q = endLoop(p, level.par);
+        if (q === p) break;
+        p = q;
+        made++;
+        expect(shadowsLeft(p, level.par)).toBe(before - 1);
+      }
+      expect(made, level.id).toBe(level.par - 1);
+      expect(shadowsLeft(p, level.par)).toBe(0);
+    }
   });
 
   it('逆の扉は、スイッチが空いている間だけ開く', () => {

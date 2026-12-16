@@ -58,6 +58,9 @@ export function commit(p: Play): Play {
 }
 
 /** 「かげにする」。最後のループ（maxLoops 回目）は かげにできない */
+/** あと何回かげにできるか（最後のループでは 0）。画面の「かげ あと◯回」 */
+export const shadowsLeft = (p: Play, maxLoops: number): number => Math.max(0, maxLoops - p.loops);
+
 export const endLoop = (p: Play, maxLoops = Infinity): Play => (p.won || p.cur.length <= 1 || p.loops >= maxLoops ? p : commit(p));
 
 export const undo = (p: Play): Play => (p.cur.length > 1 && !p.won ? { ...p, cur: p.cur.slice(0, -1) } : p);
