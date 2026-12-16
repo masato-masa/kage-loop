@@ -1,4 +1,6 @@
 // クリア記録（面 id → 最高の星）。保存できなくても遊べる。
+// 2026-12-16 に星の評価をやめた（ループ数に上限がつき、クリアすれば毎回同じになるため）。
+// 保存の形はそのままで、記録がある面＝クリア済みとして扱う（古いセーブの星 1〜2 もクリア済み）。
 // v2: 2026-12-14 に面の並びを易しい順に入れ替え、番号を振り直した。v1 の記録は新しい番号へ移す。
 const KEY = 'kage-loop:stars:v2';
 const KEY_V1 = 'kage-loop:stars:v1';
@@ -66,6 +68,12 @@ export function saveStar(id: string, stars: 1 | 2 | 3): Stars {
   }
   return all;
 }
+
+/** クリア済みの面 id */
+export const loadCleared = (): Set<string> => new Set(Object.keys(loadStars()));
+
+/** クリアを記録して、クリア済みの面 id を返す */
+export const saveCleared = (id: string): Set<string> => new Set(Object.keys(saveStar(id, 3)));
 
 export function clearStars() {
   try {

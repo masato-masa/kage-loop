@@ -81,6 +81,23 @@ describe('ルール', () => {
     expect(backLoop(p).cur).toHaveLength(2);
   });
 
+  it('最後のループ（上限）では、かげにできず、T 手を使い切ったら進めない', () => {
+    const b = lv(['#######', '#S...E#', '#######'], 2);
+    let p = newPlay(b);
+    p = endLoop((step(b, p, 0) as { play: typeof p }).play, 2);
+    expect(p.loops).toBe(2);
+    // 2 ループ目（最後）は かげにできない
+    const r1 = step(b, p, 0, 2);
+    if (r1.kind === 'ok') p = r1.play;
+    expect(endLoop(p, 2)).toBe(p);
+    const r2 = step(b, p, 0, 2);
+    expect(r2.kind === 'ok' && !r2.committed).toBe(true);
+    if (r2.kind === 'ok') p = r2.play;
+    expect(p.loops).toBe(2);
+    const r3 = step(b, p, 0, 2);
+    expect(r3.kind === 'blocked' && r3.reason === 'out').toBe(true);
+  });
+
   it('逆の扉は、スイッチが空いている間だけ開く', () => {
     const b = lv(['#########', '#S.A.1.E#', '##a######'], 8);
     const none = new Array(b.T + 1).fill(0);
@@ -112,12 +129,13 @@ describe('こたえ（solutions.json）', () => {
           // ワープ床があると位置が隣のマスとは限らないので、動く先が一致する向きを探す
           const occ = occAt(b, ghostMasks(b, p.ghosts), t - 1, path[t - 1]);
           const d = ([0, 1, 2, 3, 4] as const).find((dd) => target(b, path[t - 1], dd, occ) === path[t]) ?? 0;
-          const r = step(b, p, d as 0 | 1 | 2 | 3 | 4);
+          const r = step(b, p, d as 0 | 1 | 2 | 3 | 4, level.par);
           expect(r.kind, `${level.id} ループ${li + 1} の ${t} 手目`).toBe('ok');
           if (r.kind === 'ok') p = r.play;
         }
-        if (li < sol.length - 1) p = endLoop(p);
+        if (li < sol.length - 1) p = endLoop(p, level.par);
       });
+      expect(p.loops, `${level.id} のループ数が上限を超えた`).toBeLessThanOrEqual(level.par);
       expect(p.won, `${level.id} が答えで解けない`).toBe(true);
     }
   }, 60_000);

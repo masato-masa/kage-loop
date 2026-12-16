@@ -15,7 +15,7 @@ export const newPlay = (b: Board): Play => ({ ghosts: [], cur: [b.start], won: f
 
 export type StepResult =
   | { kind: 'ok'; play: Play; committed: boolean }
-  | { kind: 'blocked'; reason: 'wall' | 'door' | 'time' };
+  | { kind: 'blocked'; reason: 'wall' | 'door' | 'time' | 'out' };
 
 /** 現在の時刻（このループで使った手数） */
 export const timeOf = (p: Play): number => p.cur.length - 1;
@@ -25,11 +25,15 @@ export function occNow(b: Board, p: Play): number {
   return occAt(b, ghostMasks(b, p.ghosts), Math.min(timeOf(p), b.T), p.cur[p.cur.length - 1]);
 }
 
-export function step(b: Board, p: Play, dir: Dir): StepResult {
+/**
+ * 1 手進める。maxLoops = この面で使えるループの数（2026-12-16 から最少ループ数 par）。
+ * 最後のループは かげにならない: T 手使い切っても出口に着かなければ、それ以上動けない（もどすか最初から）。
+ */
+export function step(b: Board, p: Play, dir: Dir, maxLoops = Infinity): StepResult {
   if (p.won) return { kind: 'blocked', reason: 'wall' };
   const t = timeOf(p);
   // 1 ループは T 手まで。「前のループへ」で T 手使い切った動きに戻ったときも、T+1 手目は打てない
-  if (t >= b.T) return { kind: 'blocked', reason: 'time' };
+  if (t >= b.T) return { kind: 'blocked', reason: p.loops >= maxLoops ? 'out' : 'time' };
   const pos = p.cur[t];
   const masks = ghostMasks(b, p.ghosts);
   const occ = occAt(b, masks, t, pos);
@@ -44,7 +48,7 @@ export function step(b: Board, p: Play, dir: Dir): StepResult {
   }
   const cur = [...p.cur, to];
   if (to === b.exit) return { kind: 'ok', play: { ...p, cur, won: true }, committed: false };
-  if (cur.length - 1 >= b.T) return { kind: 'ok', play: commit({ ...p, cur }), committed: true };
+  if (cur.length - 1 >= b.T && p.loops < maxLoops) return { kind: 'ok', play: commit({ ...p, cur }), committed: true };
   return { kind: 'ok', play: { ...p, cur }, committed: false };
 }
 
@@ -53,7 +57,8 @@ export function commit(p: Play): Play {
   return { ...p, ghosts: [...p.ghosts, p.cur], cur: [p.cur[0]], loops: p.loops + 1 };
 }
 
-export const endLoop = (p: Play): Play => (p.won || p.cur.length <= 1 ? p : commit(p));
+/** 「かげにする」。最後のループ（maxLoops 回目）は かげにできない */
+export const endLoop = (p: Play, maxLoops = Infinity): Play => (p.won || p.cur.length <= 1 || p.loops >= maxLoops ? p : commit(p));
 
 export const undo = (p: Play): Play => (p.cur.length > 1 && !p.won ? { ...p, cur: p.cur.slice(0, -1) } : p);
 
@@ -74,6 +79,3 @@ export const ghostAt = (g: number[], t: number): number => g[Math.min(t, g.lengt
 
 /** 自分の足元にスイッチがあるか（見た目用） */
 export const onPlate = (b: Board, p: Play): number => plateBitAt(b, p.cur[p.cur.length - 1]);
-
-/** 星の数: par 以内 3 / par+1 で 2 / それ以外 1 */
-export const starsFor = (loops: number, par: number): 1 | 2 | 3 => (loops <= par ? 3 : loops <= par + 1 ? 2 : 1);

@@ -417,3 +417,34 @@ button:disabled { opacity: 0.5; cursor: default; }
 @media (orientation: landscape) and (max-height: 520px) {
   .home-gear { right: auto; left: max(12px, env(safe-area-inset-left)); }
 }
+
+/* ---------- タイトルとステージ一覧を分けた（2026-12-16、にゃんどくと同じ仕組み） ---------- */
+.home { justify-content: center; }
+.title-hero { padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
+.title-hero .home-chars { height: 150px; width: 260px; margin: 0 auto 6px; }
+.title-hero .hc-hero { left: 10px; height: 140px; }
+.title-hero .hc-ghost { left: 100px; height: 118px; }
+.title-hero .hc-exit { height: 92px; }
+.title-hero h1 { font-size: 44px; letter-spacing: 6px; }
+.home-buttons { width: min(100%, 320px); margin: 22px auto 0; display: flex; flex-direction: column; gap: 12px; }
+.home-buttons .go { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 16px; }
+.home-buttons .go small { font-size: 12px; font-weight: 700; opacity: 0.75; }
+.home-buttons .go.sub { border: 2px solid var(--line); background: #2a2358; font-weight: 800; box-shadow: 0 3px 0 #120d30; }
+.home-buttons .go:active { transform: translateY(2px); }
+.title-hero .count { margin: 16px 0 0; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .home { display: flex; max-width: 520px; }
+  .home-gear { left: auto; right: max(12px, env(safe-area-inset-right)); }
+  .title-hero .home-chars { height: 90px; width: 180px; }
+  .title-hero .hc-hero { height: 84px; left: 6px; }
+  .title-hero .hc-ghost { height: 70px; left: 64px; }
+  .title-hero .hc-exit { height: 56px; }
+  .title-hero h1 { font-size: 32px; }
+  .home-buttons { margin-top: 12px; gap: 8px; }
+}
+.levels { max-width: 520px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; padding: calc(8px + env(safe-area-inset-top)) 16px 0; overflow: hidden; }
+.levels .bar { flex: none; }
+.levels .world { margin: 0; }
+.lv-done { width: 22px; text-align: center; color: var(--gold); font-weight: 800; font-size: 16px; }
+.pill.last { border-color: #ff9d6a; }
+.pill.last b { color: #ffb08a; }

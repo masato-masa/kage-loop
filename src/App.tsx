@@ -2,21 +2,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { type Dir, parse } from './game/engine';
 import { ALL_LEVELS, WORLDS } from './game/levels';
-import { endLoop, newPlay, onPlate, type Play, starsFor, step, timeOf, undoStep } from './game/play';
+import { endLoop, newPlay, onPlate, type Play, step, timeOf, undoStep } from './game/play';
 import { doorOpen, ghostMasks, plateBit } from './game/engine';
 import { IMG } from './ui/assets';
 import solutions from './game/solutions.json';
 import { BoardView, Minimap, viewOf } from './ui/Board';
 import { isMuted, setMuted, sfx, startBgm, stopBgm } from './ui/sound';
-import { clearStars, hasSeen, loadLast, loadStars, markSeen, saveLast, saveStar, type Stars } from './ui/storage';
+import { clearStars, hasSeen, loadCleared, loadLast, markSeen, saveCleared, saveLast } from './ui/storage';
 
 const QS = new URLSearchParams(location.search);
 /** 確認用: ?all で全面を開く、?lv=2-1 でその面から始める */
 const UNLOCK_ALL = QS.has('all');
 
-type Screen = { name: 'home' } | { name: 'play'; idx: number };
-
-const Star = ({ on }: { on: boolean }) => <span className={`star${on ? ' on' : ''}`}>★</span>;
+type Screen = { name: 'home' } | { name: 'levels' } | { name: 'play'; idx: number };
 
 /** 説明・設定のシート。Esc と外側のタップで閉じる。開いている間は盤のキー操作を止める（Game 側で .modal を見る）。 */
 function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
@@ -39,19 +37,55 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
-function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) {
-  const total = ALL_LEVELS.length;
-  const got = Object.values(stars).reduce((a, s) => a + s, 0);
-  // 次にやる面 = まだ星の無い最初の面（全部終わっていたら最後に遊んだ面）
-  const nextIdx = (() => {
-    const i = ALL_LEVELS.findIndex((l) => !stars[l.id]);
-    if (i >= 0) return i;
-    const j = ALL_LEVELS.findIndex((l) => l.id === loadLast());
-    return j >= 0 ? j : 0;
-  })();
+/** 次にやる面 = まだクリアしていない最初の面（全部終わっていたら最後に遊んだ面） */
+function nextIndex(cleared: Set<string>): number {
+  const i = ALL_LEVELS.findIndex((l) => !cleared.has(l.id));
+  if (i >= 0) return i;
+  const j = ALL_LEVELS.findIndex((l) => l.id === loadLast());
+  return j >= 0 ? j : 0;
+}
+
+/** タイトル。にゃんどくと同じく「つづきから」と「ステージ一覧」の 2 つのボタン（2026-12-16 作り手の頼み） */
+function Home({ cleared, onPlay, onLevels }: { cleared: Set<string>; onPlay: (i: number) => void; onLevels: () => void }) {
+  const nextIdx = nextIndex(cleared);
   const next = ALL_LEVELS[nextIdx];
-  const started = Object.keys(stars).length > 0;
-  // 面の一覧は縦一列。一番下が 1-1 で、上へスクロールすると先の面が見える。開いたら次の面を真ん中に
+  const started = cleared.size > 0;
+  const [settings, setSettings] = useState(false);
+  return (
+    <div className="home">
+      <button className="round home-gear" onClick={() => setSettings(true)} aria-label="設定">
+        ⚙
+      </button>
+      {settings && <Settings onClose={() => setSettings(false)} />}
+      <div className="home-hero title-hero">
+        <div className="home-chars" aria-hidden>
+          <img className="hc hc-hero" src={IMG.hero} alt="" draggable={false} />
+          <img className="hc hc-ghost" src={IMG.ghost} alt="" draggable={false} />
+          <img className="hc hc-exit" src={IMG.exit} alt="" draggable={false} />
+        </div>
+        <h1>かげループ</h1>
+        <div className="home-buttons">
+          <button className="primary go" onClick={() => onPlay(nextIdx)}>
+            {started ? 'つづきから' : 'はじめる'}
+            <small>
+              {next.id} {next.name}
+            </small>
+          </button>
+          <button className="go sub" onClick={onLevels}>
+            ステージ一覧
+          </button>
+        </div>
+        <p className="count">
+          クリア {cleared.size} / {ALL_LEVELS.length}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** ステージ一覧。縦一列で、一番下が 1-1。開いたら次の面を真ん中に。‹ でタイトルへ */
+function Levels({ cleared, onPlay, onBack }: { cleared: Set<string>; onPlay: (i: number) => void; onBack: () => void }) {
+  const nextIdx = nextIndex(cleared);
   const listRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -63,35 +97,23 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
     }
     list.scrollTop = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
   }, []);
-  const [settings, setSettings] = useState(false);
   const starts: number[] = [];
   WORLDS.reduce((a, w) => (starts.push(a), a + w.levels.length), 0);
   return (
-    <div className="home">
-      <button className="round home-gear" onClick={() => setSettings(true)} aria-label="設定">
-        ⚙
-      </button>
-      {settings && <Settings onClose={() => setSettings(false)} />}
-      <div className="home-hero">
-        <div className="home-chars" aria-hidden>
-          <img className="hc hc-hero" src={IMG.hero} alt="" draggable={false} />
-          <img className="hc hc-ghost" src={IMG.ghost} alt="" draggable={false} />
-          <img className="hc hc-exit" src={IMG.exit} alt="" draggable={false} />
-        </div>
-        <h1>かげループ</h1>
-        <button className="primary go" onClick={() => onPlay(nextIdx)}>
-          {started ? 'つづきから' : 'はじめる'}　<b>{next.id}</b> {next.name}
+    <div className="levels">
+      <header className="bar">
+        <button className="round" onClick={onBack} aria-label="タイトルへもどる">
+          ‹
         </button>
-        <p className="count">
-          ★ {got} / {total * 3}
-        </p>
-      </div>
-      <div className="lv-list" ref={listRef} aria-label="面えらび（下から 1 面）">
+        <div className="title">ステージ一覧</div>
+        <span className="round-spacer" aria-hidden />
+      </header>
+      <div className="lv-list" ref={listRef} aria-label="ステージ一覧（下から 1 面）">
         <div className="lv-goal" aria-hidden>
           <img src={IMG.exit} alt="" draggable={false} />
         </div>
         {WORLDS.map((w, wi) => ({ w, wi })).reverse().map(({ w, wi }) => {
-          const wGot = w.levels.reduce((a, l) => a + (stars[l.id] ?? 0), 0);
+          const wGot = w.levels.filter((l) => cleared.has(l.id)).length;
           return (
             <section key={w.name} className="world">
               <h2 className="world-label">
@@ -99,25 +121,21 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
                   {wi + 1}. {w.name}
                 </span>
                 <span className="world-got">
-                  ★ {wGot} / {w.levels.length * 3}
+                  {wGot} / {w.levels.length}
                 </span>
               </h2>
               {w.levels
                 .map((lv, k) => ({ lv, i: starts[wi] + k }))
                 .reverse()
                 .map(({ lv, i }) => {
-                  const s = stars[lv.id] ?? 0;
-                  const open = UNLOCK_ALL || i === 0 || stars[ALL_LEVELS[i - 1].id] !== undefined || s > 0;
+                  const done = cleared.has(lv.id);
+                  const open = UNLOCK_ALL || i === 0 || cleared.has(ALL_LEVELS[i - 1].id) || done;
                   return (
-                    <button key={lv.id} className={`lv-row${open ? '' : ' locked'}${i === nextIdx ? ' next' : ''}${s > 0 ? ' cleared' : ''}`} disabled={!open} onClick={() => onPlay(i)}>
+                    <button key={lv.id} className={`lv-row${open ? '' : ' locked'}${i === nextIdx ? ' next' : ''}${done ? ' cleared' : ''}`} disabled={!open} onClick={() => onPlay(i)}>
                       <span className="lv-node" aria-hidden />
                       <b className="lv-id">{lv.id}</b>
                       <span className="lv-name">{lv.name}</span>
-                      <span className="lv-stars">
-                        <Star on={s >= 1} />
-                        <Star on={s >= 2} />
-                        <Star on={s >= 3} />
-                      </span>
+                      <span className="lv-done">{done ? '✓' : ''}</span>
                     </button>
                   );
                 })}
@@ -199,7 +217,7 @@ function Help({ onClose }: { onClose: () => void }) {
     <Modal label="あそびかた" onClose={onClose}>
         <h3>あそびかた</h3>
         <ul>
-          <li>1 ループは決まった手数。<b>盤をスワイプ</b>した向きに 1 マス進む。「待つ」でその場で 1 手待つ。</li>
+          <li>1 ループは決まった手数。<b>盤をスワイプ</b>した向きに 1 マス進む。<b>盤を軽くタップ</b>すると、その場で 1 手待つ。</li>
           <li>
             「<b>かげにする</b>」を押すか手数を使い切ると、あなたの動きが<b>かげ</b>になって、次のループで同じ時刻に同じ道を歩く。かげは終わった場所に立ち続ける。
           </li>
@@ -210,8 +228,8 @@ function Help({ onClose }: { onClose: () => void }) {
           <li>
             <b>しましまの扉</b>は逆。同じ色のスイッチが<b>空いている間だけ</b>開く。
           </li>
-          <li>かげは自分にぶつからない。出口に着けばクリア。ループが少ないほど星が多い。</li>
-          <li>かげの<b>次の一歩</b>は盤に小さな番号で出る。のこりの手数は上に出る。</li>
+          <li>かげは自分にぶつからない。出口に着けばクリア。使えるループの数と、1 ループの手数は面ごとに決まっている（上に「あと◯回」「あと◯手」）。最後のループは かげにできない。</li>
+          <li>かげの<b>次の一歩</b>は盤に小さな番号で出る。</li>
           <li>こまったら「<b>ヒント</b>」。こたえも そこから見られる。左上の ‹ で面えらびへ。</li>
           <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・H ヒント</li>
         </ul>
@@ -288,7 +306,7 @@ function WarpIntro({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => void; onStars: (s: Stars) => void; onNext: () => void }) {
+function Game({ idx, onBack, onCleared, onNext }: { idx: number; onBack: () => void; onCleared: (c: Set<string>) => void; onNext: () => void }) {
   const level = ALL_LEVELS[idx];
   const b = useMemo(() => parse(level), [level]);
   const [p, setP] = useState<Play>(() => newPlay(b));
@@ -336,13 +354,14 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
   const move = useCallback(
     (d: Dir): boolean => {
       const cur = pRef.current;
-      const r = step(b, cur, d);
+      const r = step(b, cur, d, level.par);
       if (r.kind === 'blocked') {
         if (cur.won) return true;
         sfx.blocked();
         setShake(true);
         window.setTimeout(() => setShake(false), 280);
         if (r.reason === 'time') say('このループの手数を使い切った。「かげにする」で次のループへ。');
+        else if (r.reason === 'out') say('手数を使い切った。「もどす」か「最初から」でやり直そう。');
         else if (r.reason === 'door') {
           const me = cur.cur[cur.cur.length - 1];
           const to = me + [0, -b.w, b.w, -1, 1][d];
@@ -375,18 +394,18 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       return r.committed || next.won;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [b, say, doorCells],
+    [b, say, doorCells, level.par],
   );
 
   const doEndLoop = useCallback(() => {
     const cur = pRef.current;
-    const next = endLoop(cur);
+    const next = endLoop(cur, level.par);
     if (next === cur) return;
     sfx.record();
     setFlash((n) => n + 1);
     pRef.current = next;
     setP(next);
-  }, []);
+  }, [level.par]);
   const doUndo = useCallback(() => {
     const cur = pRef.current;
     const next = undoStep(cur);
@@ -458,9 +477,9 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     }
     if (!savedRef.current) {
       savedRef.current = true;
-      onStars(saveStar(level.id, starsFor(p.loops, level.par)));
+      onCleared(saveCleared(level.id));
     }
-  }, [p.won, p.loops, level, onStars]);
+  }, [p.won, level, onCleared]);
 
   // クリアの画面は、出口で喜ぶ主人公を少し見せてから出す
   const [showWin, setShowWin] = useState(false);
@@ -510,19 +529,31 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
   }, [move, doUndo, doEndLoop]);
 
   // スワイプ: 盤のあたりのどこでも。指が 22px 動いた時点で 1 マス進む（1 回のスワイプで 1 歩）
-  const sw = useRef<{ x: number; y: number; id: number; done: boolean } | null>(null);
+  // 短く軽いタップ（ほとんど動かさず、すぐ離す）は「待つ」（2026-12-16 から。待つボタンの代わり）
+  const sw = useRef<{ x: number; y: number; id: number; done: boolean; at: number; far: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    sw.current = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false };
+    sw.current = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false, at: performance.now(), far: false };
   };
   const onMove = (e: React.PointerEvent) => {
     const s = sw.current;
     if (!s || s.done || s.id !== e.pointerId) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 10) s.far = true;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
     s.done = true;
     move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 4 : 3) : dy > 0 ? 2 : 1);
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const s = sw.current;
+    sw.current = null;
+    if (!s || s.done || s.far || s.id !== e.pointerId) return;
+    if (Math.max(Math.abs(e.clientX - s.x), Math.abs(e.clientY - s.y)) >= 10) return;
+    if (performance.now() - s.at > 350) return;
+    // ミニマップや盤の上のボタンを押したときは待たない
+    if ((e.target as HTMLElement | null)?.closest?.('button, a, .minimap')) return;
+    move(0);
   };
   const onEnd = () => {
     sw.current = null;
@@ -530,7 +561,8 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
 
   const t = timeOf(p);
   const left = b.T - t;
-  const earned = starsFor(p.loops, level.par);
+  const loopsLeft = Math.max(0, level.par - p.loops + 1);
+  const finalLoop = p.loops >= level.par;
   const last = idx === ALL_LEVELS.length - 1;
 
   // 盤の下の一言。1-1 だけは、いまの状態に合わせた手引き（かげの考え方を 1 歩ずつ）
@@ -554,7 +586,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       })
     : [];
   const ansLive = ans !== null && ans === p.ghosts.length && !p.won;
-  const allStars = p.won ? Object.values(loadStars()).reduce((a, s) => a + s, 0) : 0;
+  const allClear = p.won && loadCleared().size >= ALL_LEVELS.length;
 
   return (
     <div className="play">
@@ -568,15 +600,15 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
         <span className="round-spacer" aria-hidden />
       </header>
       <div className="status">
-        <span className="pill">
-          ループ <b>{p.loops}</b> <span className="par">・ ★3は {level.par} 回まで</span>
+        <span className={`pill${finalLoop ? ' last' : ''}`}>
+          ループ あと <b>{loopsLeft}</b> 回
         </span>
         <span className="pill clock">
-          のこり <b>{left}</b> 手
+          残り手数 あと <b>{left}</b> 手
         </span>
       </div>
 
-      <div className="stage-wrap" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd} onPointerLeave={onEnd}>
+      <div className="stage-wrap" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onEnd} onPointerLeave={onEnd}>
         <div className="stage" ref={stageRef}>
           <BoardView b={b} p={p} shake={shake} answer={ans !== null && sol ? sol[ans] : null} />
         </div>
@@ -603,12 +635,9 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           <span className="ic">⇤</span>
           {armReset ? 'もう一度' : '最初から'}
         </button>
-        <button className={`ghost-btn${pulseGhost ? ' pulse' : ''}`} onClick={doEndLoop} disabled={t === 0}>
+        <button className={`ghost-btn${pulseGhost ? ' pulse' : ''}`} onClick={doEndLoop} disabled={t === 0 || finalLoop}>
           <img src={IMG.ghost} alt="" draggable={false} />
           かげにする
-        </button>
-        <button onClick={() => move(0)} aria-label="待つ">
-          <span className="ic">⏸</span>待つ
         </button>
         <button onClick={() => setHintOpen(true)} aria-label="ヒント">
           <span className="ic">?</span>ヒント
@@ -648,37 +677,17 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
             ))}
           </div>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="クリア">
-            <h3>{last && allStars > 0 ? 'ぜんぶの面をクリア！' : 'クリア！'}</h3>
-            <div className="big-stars">
-              {[1, 2, 3].map((n) => (
-                <Star key={n} on={n <= earned} />
-              ))}
-            </div>
-            <p>
-              {p.loops} 回のループ
-              <br />
-              <span className="par">
-                {earned === 3
-                  ? p.loops === level.par
-                    ? 'さいしょうの回数！'
-                    : `★3 の条件（${level.par} 回以内）を達成`
-                  : `あと ${p.loops - level.par} 回へらすと ★3（${level.par} 回以内）`}
-              </span>
-            </p>
-            {!last ? (
+            <h3>{last && allClear ? 'ぜんぶの面をクリア！' : 'クリア！'}</h3>
+            {!last && (
               <p className="par">
                 つぎ: <b>{ALL_LEVELS[idx + 1].id}</b> {ALL_LEVELS[idx + 1].name}
-              </p>
-            ) : (
-              <p className="par">
-                あつめた星 ★ {allStars} / {ALL_LEVELS.length * 3}
               </p>
             )}
             <div className="row">
               <button onClick={() => setP(newPlay(b))}>もういちど</button>
               {last ? (
                 <button className="primary" onClick={onBack}>
-                  面の一覧へ
+                  ステージ一覧へ
                 </button>
               ) : (
                 <button className="primary" onClick={onNext}>
@@ -744,14 +753,16 @@ export default function App() {
     const i = ALL_LEVELS.findIndex((l) => l.id === QS.get('lv'));
     return i >= 0 ? { name: 'play', idx: i } : { name: 'home' };
   });
-  const [stars, setStars] = useState<Stars>(() => loadStars());
-  if (screen.name === 'home') return <Home stars={stars} onPlay={(i) => setScreen({ name: 'play', idx: i })} />;
+  const [cleared, setCleared] = useState<Set<string>>(() => loadCleared());
+  const play = (i: number) => setScreen({ name: 'play', idx: i });
+  if (screen.name === 'home') return <Home cleared={cleared} onPlay={play} onLevels={() => setScreen({ name: 'levels' })} />;
+  if (screen.name === 'levels') return <Levels cleared={cleared} onPlay={play} onBack={() => setScreen({ name: 'home' })} />;
   return (
     <Game
       key={screen.idx}
       idx={screen.idx}
-      onStars={setStars}
-      onBack={() => setScreen({ name: 'home' })}
+      onCleared={setCleared}
+      onBack={() => setScreen({ name: 'levels' })}
       onNext={() => setScreen({ name: 'play', idx: screen.idx + 1 })}
     />
   );
