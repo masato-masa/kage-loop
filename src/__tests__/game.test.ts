@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { canExit, ghostMasks, occAt, parse, solve, target, verify } from '../game/engine';
 import { ALL_LEVELS } from '../game/levels';
 import { migrateId } from '../ui/storage';
-import { backLoop, commit, endLoop, newPlay, step, undo } from '../game/play';
+import { backLoop, commit, endLoop, newPlay, step, undo, undoStep } from '../game/play';
 import solutions from '../game/solutions.json';
 
 const lv = (rows: string[], T = 8) => parse({ id: 't', name: 't', T, par: 0, rows });
@@ -138,5 +138,24 @@ describe('2026-12-14 の並べ替えで記録を移す', () => {
     expect(migrateId('6-1')).toBe('5-3'); // みっつの かげ
     expect(migrateId('10-4')).toBe('7-4'); // うずの ドミノ
     expect(migrateId('3-1')).toBe('4-1'); // おきっぱなしは だめ
+  });
+});
+
+describe('もどす（ループをまたぐ）', () => {
+  it('ループの頭でもどすと、直前のかげが自分の動きに戻る', () => {
+    const b = parse(ALL_LEVELS[0]);
+    let p = newPlay(b);
+    const r = ([1, 2, 3, 4] as const).map((d) => step(b, p, d)).find((x) => x.kind === 'ok');
+    if (!r || r.kind !== 'ok') throw new Error('1-1 で動けない');
+    p = r.play;
+    const moved = p.cur;
+    p = endLoop(p);
+    expect(p.ghosts.length).toBe(1);
+    const back = undoStep(p);
+    expect(back.ghosts.length).toBe(0);
+    expect(back.cur).toEqual(moved);
+    expect(back.loops).toBe(1);
+    expect(undoStep(back).cur.length).toBe(moved.length - 1);
+    expect(undoStep(newPlay(b))).toEqual(newPlay(b));
   });
 });

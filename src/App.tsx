@@ -2,11 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { type Dir, parse } from './game/engine';
 import { ALL_LEVELS, WORLDS } from './game/levels';
-import { backLoop, endLoop, newPlay, onPlate, type Play, resetLoop, starsFor, step, timeOf, undo } from './game/play';
+import { endLoop, newPlay, onPlate, type Play, starsFor, step, timeOf, undoStep } from './game/play';
 import { doorOpen, ghostMasks, plateBit } from './game/engine';
 import { IMG } from './ui/assets';
 import solutions from './game/solutions.json';
-import { BoardView, Minimap, Timeline, viewOf } from './ui/Board';
+import { BoardView, Minimap, viewOf } from './ui/Board';
 import { isMuted, setMuted, sfx, startBgm, stopBgm } from './ui/sound';
 import { clearStars, hasSeen, loadLast, loadStars, markSeen, saveLast, saveStar, type Stars } from './ui/storage';
 
@@ -51,20 +51,21 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
   })();
   const next = ALL_LEVELS[nextIdx];
   const started = Object.keys(stars).length > 0;
-  // 全面クリア済みのワールドは、見出しだけにたたむ（タップで開く）
-  const [fold, setFold] = useState<Record<string, boolean>>({});
-  const isFolded = (name: string, ls: { id: string }[]) => {
-    if (fold[name] !== undefined) return fold[name];
-    if (ls.some((l) => l.id === next.id)) return false;
-    if (ls.every((l) => stars[l.id])) return true; // クリア済み
-    const k = ALL_LEVELS.findIndex((l) => l.id === ls[0].id);
-    return !UNLOCK_ALL && !stars[ls[0].id] && k > 0 && !stars[ALL_LEVELS[k - 1].id]; // まだ来ていない
-  };
-  useEffect(() => {
-    if (nextIdx > 2) document.querySelector('.lv.next')?.scrollIntoView({ block: 'center' });
-  }, [nextIdx]);
+  // 面の一覧は縦一列。一番下が 1-1 で、上へスクロールすると先の面が見える。開いたら次の面を真ん中に
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>('.lv-row.next');
+    if (!list) return;
+    if (!row) {
+      list.scrollTop = list.scrollHeight;
+      return;
+    }
+    list.scrollTop = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
+  }, []);
   const [settings, setSettings] = useState(false);
-  let idx = 0;
+  const starts: number[] = [];
+  WORLDS.reduce((a, w) => (starts.push(a), a + w.levels.length), 0);
   return (
     <div className="home">
       <button className="round home-gear" onClick={() => setSettings(true)} aria-label="設定">
@@ -78,37 +79,39 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
           <img className="hc hc-exit" src={IMG.exit} alt="" draggable={false} />
         </div>
         <h1>かげループ</h1>
-        <p className="tag">過去の自分と、力を合わせて出口へ。</p>
         <button className="primary go" onClick={() => onPlay(nextIdx)}>
           {started ? 'つづきから' : 'はじめる'}　<b>{next.id}</b> {next.name}
         </button>
+        <p className="count">
+          ★ {got} / {total * 3}
+        </p>
       </div>
-      {WORLDS.map((w) => {
-        const folded = isFolded(w.name, w.levels);
-        const wGot = w.levels.reduce((a, l) => a + (stars[l.id] ?? 0), 0);
-        const start = idx;
-        idx += w.levels.length;
-        return (
-          <section key={w.name} className="world">
-            <h2>
-              <button className="world-head" aria-expanded={!folded} onClick={() => setFold({ ...fold, [w.name]: !folded })}>
+      <div className="lv-list" ref={listRef} aria-label="面えらび（下から 1 面）">
+        <div className="lv-goal" aria-hidden>
+          <img src={IMG.exit} alt="" draggable={false} />
+        </div>
+        {WORLDS.map((w, wi) => ({ w, wi })).reverse().map(({ w, wi }) => {
+          const wGot = w.levels.reduce((a, l) => a + (stars[l.id] ?? 0), 0);
+          return (
+            <section key={w.name} className="world">
+              <h2 className="world-label">
                 <span>
-                  {folded ? '▸' : '▾'} {w.name}
+                  {wi + 1}. {w.name}
                 </span>
                 <span className="world-got">
                   ★ {wGot} / {w.levels.length * 3}
                 </span>
-              </button>
-            </h2>
-            {!folded && (
-              <div className="lv-grid">
-                {w.levels.map((lv, k) => {
-                  const i = start + k;
+              </h2>
+              {w.levels
+                .map((lv, k) => ({ lv, i: starts[wi] + k }))
+                .reverse()
+                .map(({ lv, i }) => {
                   const s = stars[lv.id] ?? 0;
                   const open = UNLOCK_ALL || i === 0 || stars[ALL_LEVELS[i - 1].id] !== undefined || s > 0;
                   return (
-                    <button key={lv.id} className={`lv${open ? '' : ' locked'}${i === nextIdx ? ' next' : ''}`} disabled={!open} onClick={() => onPlay(i)}>
-                      <b>{lv.id}</b>
+                    <button key={lv.id} className={`lv-row${open ? '' : ' locked'}${i === nextIdx ? ' next' : ''}${s > 0 ? ' cleared' : ''}`} disabled={!open} onClick={() => onPlay(i)}>
+                      <span className="lv-node" aria-hidden />
+                      <b className="lv-id">{lv.id}</b>
                       <span className="lv-name">{lv.name}</span>
                       <span className="lv-stars">
                         <Star on={s >= 1} />
@@ -118,37 +121,40 @@ function Home({ stars, onPlay }: { stars: Stars; onPlay: (i: number) => void }) 
                     </button>
                   );
                 })}
-              </div>
-            )}
-          </section>
-        );
-      })}
-      <p className="count">
-        ★ {got} / {total * 3}
-      </p>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 /** ホームの設定（ほかのパズルと同じ、右上の歯車から）。音と、記録の削除（テスト用）をここに置く。 */
-function Settings({ onClose }: { onClose: () => void }) {
+/** 音の入切（ホームの設定と、遊んでいる最中の「あそびかた」の両方に置く） */
+function SoundRow() {
   const [, force] = useState(0);
+  return (
+    <div className="sheet-row">
+      <span>効果音・BGM</span>
+      <button
+        className="switch"
+        role="switch"
+        aria-checked={!isMuted()}
+        aria-label="音の入切"
+        onClick={() => {
+          setMuted(!isMuted());
+          force((n) => n + 1);
+        }}
+      />
+    </div>
+  );
+}
+
+function Settings({ onClose }: { onClose: () => void }) {
   return (
     <Modal label="設定" onClose={onClose}>
         <h3>設定</h3>
-        <div className="sheet-row">
-          <span>効果音・BGM</span>
-          <button
-            className="switch"
-            role="switch"
-            aria-checked={!isMuted()}
-            aria-label="音の入切"
-            onClick={() => {
-              setMuted(!isMuted());
-              force((n) => n + 1);
-            }}
-          />
-        </div>
+        <SoundRow />
         <button
           className="sheet-row danger"
           onClick={() => {
@@ -167,22 +173,37 @@ function Settings({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Help({ onClose, hint }: { onClose: () => void; hint?: string }) {
+/** ヒントのシート。この面のヒント・こたえ・あそびかたへの入口をまとめる */
+function HintSheet({ hint, hasAnswer, onAnswer, onHelp, onClose }: { hint?: string; hasAnswer: boolean; onAnswer: () => void; onHelp: () => void; onClose: () => void }) {
+  return (
+    <Modal label="ヒント" onClose={onClose}>
+        <h3>ヒント</h3>
+        <p className="help-hint">
+          {hint ?? 'どのスイッチを、いつ、だれが押さえていれば扉が開いているか。出口までの道を後ろから考えてみよう。'}
+        </p>
+        <div className="hint-btns">
+          <button onClick={onAnswer} disabled={!hasAnswer}>
+            こたえをみる
+          </button>
+          <button onClick={onHelp}>あそびかた</button>
+        </div>
+        <button className="primary sheet-close" onClick={onClose}>
+          とじる
+        </button>
+    </Modal>
+  );
+}
+
+function Help({ onClose }: { onClose: () => void }) {
   return (
     <Modal label="あそびかた" onClose={onClose}>
         <h3>あそびかた</h3>
-        {hint && (
-          <p className="help-hint">
-            <b>この面のヒント</b>
-            {hint}
-          </p>
-        )}
         <ul>
-          <li>1 ループは決まった手数。上下左右に 1 マス動くか、その場で待つ。</li>
+          <li>1 ループは決まった手数。<b>盤をスワイプ</b>した向きに 1 マス進む。「待つ」でその場で 1 手待つ。</li>
           <li>
             「<b>かげにする</b>」を押すか手数を使い切ると、あなたの動きが<b>かげ</b>になって、次のループで同じ時刻に同じ道を歩く。かげは終わった場所に立ち続ける。
           </li>
-          <li>「前のループへ」で、直前のかげを自分の動きに戻せる。何度でもやり直せる。</li>
+          <li>「もどす」で 1 手もどる。ループの頭でもどすと、直前のかげが自分の動きに戻る。「最初から」で全部やり直し。</li>
           <li>
             <b>スイッチ</b>（床の丸）にかげか自分が乗っている間だけ、同じ色の<b>扉</b>が開く。
           </li>
@@ -190,12 +211,12 @@ function Help({ onClose, hint }: { onClose: () => void; hint?: string }) {
             <b>しましまの扉</b>は逆。同じ色のスイッチが<b>空いている間だけ</b>開く。
           </li>
           <li>かげは自分にぶつからない。出口に着けばクリア。ループが少ないほど星が多い。</li>
-          <li>
-            盤の下の<b>タイムライン</b>は、かげがスイッチを踏んでいる時刻が光る。白い枠がいまの時刻。かげの<b>次の一歩</b>は盤に小さな番号で出る。
-          </li>
+          <li>かげの<b>次の一歩</b>は盤に小さな番号で出る。のこりの手数は上に出る。</li>
+          <li>こまったら「<b>ヒント</b>」。こたえも そこから見られる。左上の ‹ で面えらびへ。</li>
           <li>色ごとに ● ▲ ■ の目印がついている。スイッチと扉は同じ目印どうしが対。</li>
-          <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・R やり直す・Q 前のループへ</li>
+          <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・H ヒント</li>
         </ul>
+        <SoundRow />
         <button className="primary sheet-close" onClick={onClose}>
           とじる
         </button>
@@ -279,10 +300,10 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
   const hasWarp = level.rows.some((r) => r.includes('w'));
   const [warpIntro, setWarpIntro] = useState(() => hasWarp && !hasSeen('warp'));
   const [ans, setAns] = useState<number | null>(null);
+  const [hintOpen, setHintOpen] = useState(false);
   const sol = (solutions as Record<string, number[][]>)[level.id] ?? null;
   const [toast, setToast] = useState('');
   const [flash, setFlash] = useState(0);
-  const [, force] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const pRef = useRef(p);
   pRef.current = p;
@@ -358,28 +379,6 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     [b, say, doorCells],
   );
 
-  // 3手待つ: ループの終わりをまたがない。面を離れたら止める
-  const waiting = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const waitN = useCallback(
-    async (n: number) => {
-      if (waiting.current) return;
-      waiting.current = true;
-      for (let i = 0; i < n && alive.current; i++) {
-        if (move(0)) break;
-        await new Promise((r) => window.setTimeout(r, 140));
-      }
-      waiting.current = false;
-    },
-    [move],
-  );
-
   const doEndLoop = useCallback(() => {
     const cur = pRef.current;
     const next = endLoop(cur);
@@ -389,20 +388,11 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     pRef.current = next;
     setP(next);
   }, []);
-  const doReset = useCallback(() => {
-    const next = resetLoop(pRef.current);
-    pRef.current = next;
-    setP(next);
-  }, []);
-  const doBackLoop = useCallback(() => {
-    const next = backLoop(pRef.current);
-    pRef.current = next;
-    setP(next);
-  }, []);
-
   const doUndo = useCallback(() => {
+    const cur = pRef.current;
+    const next = undoStep(cur);
+    if (next === cur) return;
     sfx.undo();
-    const next = undo(pRef.current);
     pRef.current = next;
     setP(next);
   }, []);
@@ -514,34 +504,29 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
         move(d);
       } else if (e.key === 'z' || e.key === 'Backspace') doUndo();
       else if (e.key === 'e') doEndLoop();
-      else if (e.key === 'r') doReset();
-      else if (e.key === 'q') doBackLoop();
+      else if (e.key === 'h') setHintOpen(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, doUndo, doEndLoop, doReset, doBackLoop]);
+  }, [move, doUndo, doEndLoop]);
 
-  // スワイプ
-  const sw = useRef<{ x: number; y: number } | null>(null);
+  // スワイプ: 盤のあたりのどこでも。指が 22px 動いた時点で 1 マス進む（1 回のスワイプで 1 歩）
+  const sw = useRef<{ x: number; y: number; id: number; done: boolean } | null>(null);
   const onDown = (e: React.PointerEvent) => {
-    sw.current = { x: e.clientX, y: e.clientY };
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {
-      /* 無視 */
-    }
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    sw.current = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false };
   };
-  const onCancel = () => {
-    sw.current = null;
-  };
-  const onUp = (e: React.PointerEvent) => {
+  const onMove = (e: React.PointerEvent) => {
     const s = sw.current;
-    sw.current = null;
-    if (!s) return;
+    if (!s || s.done || s.id !== e.pointerId) return;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+    s.done = true;
     move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 4 : 3) : dy > 0 ? 2 : 1);
+  };
+  const onEnd = () => {
+    sw.current = null;
   };
 
   const t = timeOf(p);
@@ -556,9 +541,9 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     ? p.ghosts.length === 0
       ? onSwitch
         ? 'スイッチの上で「かげにする」。いまの動きが かげになって残る。'
-        : 'まず、青いスイッチ（●）まで あるこう。'
+        : '盤をスワイプすると その向きに あるく。まず青いスイッチ（●）まで。'
       : 'さっきの あなたが かげになって、スイッチを押さえている。扉をぬけて出口へ。'
-    : level.hint;
+    : '';
   const pulseGhost = tut && p.ghosts.length === 0 && onSwitch;
 
   // こたえの動きを、記号の列で見せる（いつ待つかが分かるように）
@@ -581,15 +566,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
         <div className="title">
           <b>{level.id}</b> {level.name}
         </div>
-        <button className="round" onClick={() => {
-            setMuted(!isMuted());
-            force((n) => n + 1);
-          }} aria-label="音">
-          {isMuted() ? '🔇' : '🔊'}
-        </button>
-        <button className="round" onClick={() => setHelp(true)} aria-label="あそびかた">
-          ?
-        </button>
+        <span className="round-spacer" aria-hidden />
       </header>
       <div className="status">
         <span className="pill">
@@ -600,8 +577,8 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
         </span>
       </div>
 
-      <div className="stage-wrap">
-        <div className="stage" ref={stageRef} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel}>
+      <div className="stage-wrap" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd} onPointerLeave={onEnd}>
+        <div className="stage" ref={stageRef}>
           <BoardView b={b} p={p} shake={shake} answer={ans !== null && sol ? sol[ans] : null} />
         </div>
         {vp && <Minimap b={b} p={p} t={t} vp={vp} />}
@@ -619,49 +596,23 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
       </div>
       {guide && <p className={`hint${tut ? ' tut' : ''}`}>{guide}</p>}
 
-      <Timeline b={b} p={p} />
-
-      <div className="pad">
-        <button onClick={() => move(1)} aria-label="上" className="up">
-          ▲
-        </button>
-        <button onClick={() => move(3)} aria-label="左" className="left">
-          ◀
-        </button>
-        <button onClick={() => move(0)} aria-label="待つ" className="wait">
-          待つ
-        </button>
-        <button onClick={() => move(4)} aria-label="右" className="right">
-          ▶
-        </button>
-        <button onClick={() => void waitN(3)} aria-label="3手待つ" className="wait3">
-          3手待つ
-        </button>
-        <button onClick={() => move(2)} aria-label="下" className="down">
-          ▼
-        </button>
-      </div>
-
       <div className="actions">
-        <button onClick={doUndo} disabled={t === 0}>
-          <span className="ic">↶</span>1手もどす
+        <button onClick={doUndo} disabled={t === 0 && p.ghosts.length === 0} aria-label="一手もどす">
+          <span className="ic">↶</span>もどす
         </button>
-        <button onClick={doReset} disabled={t === 0}>
-          <span className="ic">↺</span>やり直す
+        <button className={armReset ? 'armed' : ''} onClick={doRestart} disabled={p.ghosts.length === 0 && t === 0} aria-label="最初から">
+          <span className="ic">⇤</span>
+          {armReset ? 'もう一度' : '最初から'}
         </button>
         <button className={`ghost-btn${pulseGhost ? ' pulse' : ''}`} onClick={doEndLoop} disabled={t === 0}>
           <img src={IMG.ghost} alt="" draggable={false} />
           かげにする
         </button>
-        <button onClick={doBackLoop} disabled={p.ghosts.length === 0}>
-          <span className="ic">⇠</span>前のループへ
+        <button onClick={() => move(0)} aria-label="待つ">
+          <span className="ic">⏸</span>待つ
         </button>
-        <button className={armReset ? 'armed' : ''} onClick={doRestart} disabled={p.ghosts.length === 0 && t === 0}>
-          <span className="ic">⇤</span>
-          {armReset ? 'もう一度で最初から' : '最初から'}
-        </button>
-        <button className="answer-btn" onClick={() => setAns(ans === null ? 0 : null)} disabled={!sol}>
-          {ans === null ? 'こたえをみる' : 'こたえをとじる'}
+        <button onClick={() => setHintOpen(true)} aria-label="ヒント">
+          <span className="ic">?</span>ヒント
         </button>
       </div>
       {ans !== null && sol && (
@@ -683,6 +634,9 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           </div>
           <button disabled={ans === sol.length - 1} onClick={() => setAns(ans + 1)} aria-label="次のループのこたえ">
             ›
+          </button>
+          <button className="ans-close" onClick={() => setAns(null)} aria-label="こたえをとじる">
+            ✕
           </button>
         </div>
       )}
@@ -736,7 +690,22 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
           </div>
         </div>
       )}
-      {help && <Help onClose={() => setHelp(false)} hint={level.hint} />}
+      {hintOpen && (
+        <HintSheet
+          hint={level.hint}
+          hasAnswer={!!sol}
+          onAnswer={() => {
+            setHintOpen(false);
+            setAns(Math.min(p.ghosts.length, (sol?.length ?? 1) - 1));
+          }}
+          onHelp={() => {
+            setHintOpen(false);
+            setHelp(true);
+          }}
+          onClose={() => setHintOpen(false)}
+        />
+      )}
+      {help && <Help onClose={() => setHelp(false)} />}
       {warpIntro && !help && !invIntro && (
         <WarpIntro
           onClose={() => {

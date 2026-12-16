@@ -37,45 +37,6 @@ export function viewOf(b: B): View {
   return v;
 }
 
-/** 時刻ごとに、かげが踏んでいるスイッチを並べた帯。普通の扉は光っている間、しましまの扉は暗い間あく。 */
-export function Timeline({ b, p }: { b: B; p: Play }) {
-  const t = Math.min(timeOf(p), b.T);
-  const masks = ghostMasks(b, p.ghosts);
-  const meBit = plateBit(b.cells[p.cur[p.cur.length - 1]]);
-  const kinds = [0, 1, 2].filter((k) => b.cells.includes(String.fromCharCode(97 + k)));
-  const inv = (k: number) => b.cells.includes(String.fromCharCode(49 + k));
-  const norm = (k: number) => b.cells.includes(String.fromCharCode(65 + k));
-  const cols = Array.from({ length: b.T }, (_, i) => i);
-  return (
-    <div className="timeline" style={{ ['--T' as string]: b.T }} aria-label={`のこり ${b.T - t} 手`}>
-      <div className="tl-row tl-time">
-        <span className="tl-head">⌛</span>
-        <div className="tl-cells">
-          {cols.map((i) => (
-            <i key={i} className={i < t ? 'used' : i === t ? 'now' : ''} />
-          ))}
-        </div>
-      </div>
-      {kinds.map((k) => (
-        <div key={k} className="tl-row" style={{ ['--lc' as string]: LINK_COLORS[k] }}>
-          <span className="tl-head">
-            <b>{LINK_SHAPES[k]}</b>
-            {norm(k) && <i className="tl-door" title="扉" />}
-            {inv(k) && <i className="tl-door inv" title="しましまの扉" />}
-          </span>
-          <div className="tl-cells">
-            {cols.map((i) => {
-              const ghostOn = (masks[i] & (1 << k)) !== 0;
-              const meOn = i === t && (meBit & (1 << k)) !== 0;
-              return <i key={i} className={`${ghostOn ? 'on' : ''}${meOn ? ' me' : ''}${i === t ? ' now' : ''}`} />;
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // 盤が画面より広いときの全体図。いま見えている範囲を枠で示す。
 export function Minimap({ b, p, t, vp }: { b: B; p: Play; t: number; vp: { l: number; w: number } }) {
   const S = 8;

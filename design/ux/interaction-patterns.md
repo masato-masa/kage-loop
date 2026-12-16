@@ -44,14 +44,14 @@
 - Dark `#2a2358`, border `--line`, white bold text. min-height 48px.
 
 ## P3 Round icon button
-- 44×44, circle, `aria-label` in Japanese. Header order: ‹ (back) | title | 🔊 | ?.
+- 44×44, circle, `aria-label` in Japanese. Header order since 2026-12-16: ‹ (back) | title | (spacer). Sound and help moved into the hint sheet.
 
-## P4 Direction pad
+## P4 Direction pad (removed 2026-12-16: swipe anywhere on the stage area, fires once the finger passes 22px, one step per touch)
 - Inverted T: row 1 `3手待つ ▲ 待つ`, row 2 `◀ ▼ ▶`. 54px rows (46px under `max-height:640px`, 44px landscape).
 - Swipe on the board (≥24px) = the same move. Keys ↑↓←→ / WASD, Space = wait.
 - **REC**: DOM order should match the visual order (wait3, up, wait, left, down, right) so Tab order reads row by row.
 
-## P5 Action grid
+## P5 Action grid (replaced 2026-12-16 by one row of five: もどす | 最初から | かげにする | 待つ | ヒント. もどす at time 0 takes back the last loop. See design/gdd/ui-screens.md)
 - 3 columns. Row 1: `↶ 1手もどす | ↺ やり直す | かげにする`. Row 2: `⇠ 前のループへ | ⇤ 最初から | こたえをみる`.
 - Currently row-2 buttons that do not apply are `visibility:hidden`, which leaves こたえをみる alone in the right corner on a fresh level.
 - **REC (fixed slots)**: always render all six; use `disabled` (opacity .5) instead of `visibility:hidden`. Same slot = same action in every state (cognitive C4). こたえをみる keeps its gold outline as the visual "optional help" cue.

@@ -66,6 +66,9 @@ export function backLoop(p: Play): Play {
   return { ...p, ghosts: p.ghosts.slice(0, -1), cur: last, loops: p.loops - 1 };
 }
 
+/** 1 手もどす。ループの頭では、直前のかげを自分の動きに戻す（かげにした 1 手をもどす） */
+export const undoStep = (p: Play): Play => (p.won ? p : p.cur.length > 1 ? undo(p) : backLoop(p));
+
 /** かげ（番号 i）の時刻 t の位置 */
 export const ghostAt = (g: number[], t: number): number => g[Math.min(t, g.length - 1)];
 
