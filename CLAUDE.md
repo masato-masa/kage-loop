@@ -107,7 +107,7 @@ elsewhere in the repo, so they are restated here rather than lost:
 - 確認用 URL: `?mute`（消音）、`?all`（全面を開く）、`?lv=3-2`（その面から）。
 - 素材は ChatGPT 製: `refs/gen/{props,chars}.png`（git 管理外・元データは game-assets）→ `node scripts/slice-gen.mjs` → `src/assets/gen/`。
   かげの色違いは CSS の hue-rotate。逆の扉の縞は CSS（`.inv-mark`）。
-- 効果音は WebAudio で合成（`src/ui/sound.ts`）。BGM は Suno の「かげループ 02 Twilight Echo」（`src/assets/bgm/main.mp3`、2026-12-16）を <audio> でループ（音量 0.35、最初の操作で開始、消音・画面が裏に回ると停止）。Suno のワークスペース「かげループ BGM」にほかの候補 3 曲（未ダウンロード）。
+- 効果音は WebAudio で合成（`src/ui/sound.ts`）。BGM は Suno の「かげループ 02 Twilight Echo」（`src/assets/bgm/main.mp3`、2026-12-16）を <audio> でループ（ファイル自体を 0.6 倍に下げてあり、要素の音量は 0.35。iPhone の Safari は音量の指定を無視するため。開いた時点で再生を試み、ブラウザに止められたら最初のタップ・キーで開始。消音・画面が裏に回ると停止）。Suno のワークスペース「かげループ BGM」にほかの候補 3 曲（未ダウンロード）。
 - **こたえ**: `npm run solutions`（`scripts/make-solutions.ts`）が各面の最少ループの動きを `src/game/solutions.json` に書く。面を足したら audit → solutions の順に走らせる。
   テストが答えを実際の操作で再生して出口に着くか確かめる（面を直して答えが古くなると落ちる）。
 - **重い面（逆の扉が 2 組以上）は witness**: 全探索が TooBig で落ちる面は、`Level.witness`（ループごとの動き `u d l r w`）を手で書く。
@@ -121,7 +121,7 @@ elsewhere in the repo, so they are restated here rather than lost:
 ## Game Studios 流のブラッシュアップ（2026-12-13）
 - 記録は `docs/gamestudio-review.md`。規則・面・par・こたえ・保存キーは変えていない（7-5 のヒント文の A/B/C を形の目印に直しただけ）。
 - 元の版: ブランチ `original-before-gamestudio`（main）と `original-before-gamestudio-pages`（公開ページの中身）。戻すときは main をそこへ戻して `npm run deploy`。
-- 盤の下に `Timeline`（`src/ui/Board.tsx`。かげが踏んでいるスイッチを時刻ごとに）、盤に「かげの次の一歩」、色ごとの形 ● ▲ ■（`LINK_SHAPES`）。
+- 盤の下に `Timeline`（`src/ui/Board.tsx`。かげが踏んでいるスイッチを時刻ごとに）、盤に「かげの次の一歩」。色ごとの形 ● ▲ ■ の目印は 2026-12-16 に外した（作り手:「分かるので不要」。スイッチと扉は色だけで対になる）。
 - 盤は床の範囲＋0.4 マスだけ表示（`viewOf`）。位置はすべて割合なので小数でよい。スクロール・ミニマップも `viewOf` 基準。
 
 ### 面の並べ替え（2026-12-14、ユーザーの了承済み）

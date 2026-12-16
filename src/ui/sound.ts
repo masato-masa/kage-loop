@@ -125,9 +125,9 @@ export const sfx = {
 
 // ---------------------------------------------------------------------------
 // BGM: Suno で作った曲（src/assets/bgm/main.mp3）を <audio> でループする。
-// 最初のタップ後に始まり、ミュート・画面が裏に回ると止まる。
+// 開いたら鳴らし（ブラウザが止めたら最初のタップで）、ミュート・画面が裏に回ると止まる。
 
-const BGM_VOLUME = 0.35;
+const BGM_VOLUME = 0.35; // 曲のファイル自体を 2026-12-16 に 0.6 倍へ下げた（iPhone の Safari は volume を無視するため）
 let bgmEl: HTMLAudioElement | null = null;
 let bgmOn = false;
 

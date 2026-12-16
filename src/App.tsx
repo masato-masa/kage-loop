@@ -213,7 +213,6 @@ function Help({ onClose }: { onClose: () => void }) {
           <li>かげは自分にぶつからない。出口に着けばクリア。ループが少ないほど星が多い。</li>
           <li>かげの<b>次の一歩</b>は盤に小さな番号で出る。のこりの手数は上に出る。</li>
           <li>こまったら「<b>ヒント</b>」。こたえも そこから見られる。左上の ‹ で面えらびへ。</li>
-          <li>色ごとに ● ▲ ■ の目印がついている。スイッチと扉は同じ目印どうしが対。</li>
           <li className="keys">キー: 矢印/WASD 移動・Space 待つ・E かげにする・Z もどす・H ヒント</li>
         </ul>
         <SoundRow />
@@ -541,7 +540,7 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
     ? p.ghosts.length === 0
       ? onSwitch
         ? 'スイッチの上で「かげにする」。いまの動きが かげになって残る。'
-        : '盤をスワイプすると その向きに あるく。まず青いスイッチ（●）まで。'
+        : '盤をスワイプすると その向きに あるく。まず青いスイッチまで。'
       : 'さっきの あなたが かげになって、スイッチを押さえている。扉をぬけて出口へ。'
     : '';
   const pulseGhost = tut && p.ghosts.length === 0 && onSwitch;
@@ -727,18 +726,18 @@ function Game({ idx, onBack, onStars, onNext }: { idx: number; onBack: () => voi
 }
 
 export default function App() {
-  // 最初のタップ・キーで BGM を始める（ブラウザは操作前の音を許さない）
+  // 開いたらすぐ BGM を鳴らす。ブラウザ（とくに iPhone の Safari）が操作前の音を止めたときは、最初のタップ・キーで鳴らす
   useEffect(() => {
-    const go = () => startBgm();
-    window.addEventListener('pointerdown', go, { once: true });
-    window.addEventListener('keydown', go, { once: true });
+    startBgm();
+    const go = () => startBgm(); // 鳴っていれば何もしない
+    const evs = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
+    evs.forEach((e) => window.addEventListener(e, go));
     // 画面が裏に回ったら止める
     const vis = () => (document.hidden ? stopBgm() : startBgm());
     document.addEventListener('visibilitychange', vis);
     return () => {
       document.removeEventListener('visibilitychange', vis);
-      window.removeEventListener('pointerdown', go);
-      window.removeEventListener('keydown', go);
+      evs.forEach((e) => window.removeEventListener(e, go));
     };
   }, []);
   const [screen, setScreen] = useState<Screen>(() => {
