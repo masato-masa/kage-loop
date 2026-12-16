@@ -350,8 +350,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 /* スワイプは盤のまわり全体で受ける */
 .stage-wrap { touch-action: none; user-select: none; -webkit-user-select: none; }
 .round-spacer { width: 44px; flex: none; }
-/* 下の 5 つ: 絵文字の上に短い名前。まん中の「かげにする」を少し大きく */
-.actions { grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr; gap: 6px; }
+/* 下の 4 つ（もどす・最初から・かげにする・ヒント）: 絵の上に短い名前。4 つとも同じ幅で横いっぱいに並べる */
+.actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .actions button { flex-direction: column; gap: 2px; min-height: 58px; padding: 6px 2px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .actions .ic { font-size: 18px; line-height: 1; opacity: 0.85; }
 .actions .ghost-btn { font-size: 13px; }
@@ -371,11 +371,11 @@ button:disabled { opacity: 0.5; cursor: default; }
   .actions button { font-size: 11px; min-height: 54px; }
   .actions .ghost-btn img { display: block; width: 22px; height: 22px; }
 }
-/* 横向き: 盤を左、5 つのボタンを右に 2 列で */
+/* 横向き: 盤を左、ボタンを右に。かげにするを上の段いっぱい、残り 3 つを下の段に同じ幅で */
 @media (orientation: landscape) and (max-height: 520px) {
   .play { grid-template-columns: minmax(0, 1fr) minmax(220px, 34%); grid-template-rows: auto auto minmax(0, 1fr) auto; }
   .play > .stage-wrap { grid-column: 1; grid-row: 3 / 5; }
-  .play > .actions { grid-column: 2; grid-row: 3; align-self: center; grid-template-columns: 1fr 1fr; }
+  .play > .actions { grid-column: 2; grid-row: 3; align-self: center; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .play > .actions .ghost-btn { grid-column: 1 / -1; grid-row: 1; min-height: 56px; }
   .play > .answer-bar { grid-column: 2; grid-row: 4; }
   .actions button { font-size: 12px; min-height: 52px; }
