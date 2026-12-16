@@ -239,6 +239,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   animation: rewind-spin 0.7s cubic-bezier(0.3, 0, 0.3, 1) forwards;
 }
 @keyframes rewind-spin { from { transform: rotate(360deg) scale(0.7); opacity: 1; } 80% { opacity: 1; } to { transform: rotate(0deg) scale(1.15); opacity: 0; } }
+/* 「◯回目が かげに」の文字は 2026-12-16 に外した（作り手の頼み。ぐるぐるだけ残す） */
 .rewind-text {
   position: relative; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 800;
   color: #10233a; background: #bfe6ff; box-shadow: 0 0 18px #bfe6ffaa;

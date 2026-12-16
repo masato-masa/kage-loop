@@ -616,7 +616,6 @@ function Game({ idx, onBack, onCleared, onNext }: { idx: number; onBack: () => v
         {flash > 0 && (
           <div key={flash} className="rewind" aria-hidden>
             <span className="rewind-ring" />
-            <span className="rewind-text">{p.loops - 1} 回目が かげに</span>
           </div>
         )}
         {toast && (
