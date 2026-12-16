@@ -629,18 +629,18 @@ function Game({ idx, onBack, onCleared, onNext }: { idx: number; onBack: () => v
 
       <div className="actions">
         <button onClick={doUndo} disabled={t === 0 && p.ghosts.length === 0} aria-label="一手もどす">
-          <span className="ic">↶</span>もどす
+          <img className="ic-img" src={IMG.btnUndo} alt="" draggable={false} />もどす
         </button>
         <button className={armReset ? 'armed' : ''} onClick={doRestart} disabled={p.ghosts.length === 0 && t === 0} aria-label="最初から">
-          <span className="ic">⇤</span>
+          <img className="ic-img" src={IMG.btnRestart} alt="" draggable={false} />
           {armReset ? 'もう一度' : '最初から'}
         </button>
         <button className={`ghost-btn${pulseGhost ? ' pulse' : ''}`} onClick={doEndLoop} disabled={t === 0 || finalLoop}>
-          <img src={IMG.ghost} alt="" draggable={false} />
+          <img className="ic-img" src={IMG.btnGhost} alt="" draggable={false} />
           かげにする
         </button>
         <button onClick={() => setHintOpen(true)} aria-label="ヒント">
-          <span className="ic">?</span>ヒント
+          <img className="ic-img" src={IMG.btnHint} alt="" draggable={false} />ヒント
         </button>
       </div>
       {ans !== null && sol && (

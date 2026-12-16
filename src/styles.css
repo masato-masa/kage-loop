@@ -448,3 +448,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .lv-done { width: 22px; text-align: center; color: var(--gold); font-weight: 800; font-size: 16px; }
 .pill.last { border-color: #ff9d6a; }
 .pill.last b { color: #ffb08a; }
+
+/* ChatGPT 製のボタン絵（4 つとも同じ大きさ。ghost-btn img の既存指定より強くする） */
+.actions button img.ic-img, .actions .ghost-btn img.ic-img { display: block; width: 30px; height: 30px; margin: -2px 0 0; object-fit: contain; pointer-events: none; }
+.actions button:disabled img.ic-img { filter: grayscale(0.5); }
+@media (max-width: 360px) { .actions button img.ic-img, .actions .ghost-btn img.ic-img { width: 26px; height: 26px; } }

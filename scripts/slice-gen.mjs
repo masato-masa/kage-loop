@@ -28,6 +28,7 @@ const SHEETS = {
     maxSize: 320,
     names: ['hero', 'heroCheer', 'ghost'],
   },
+  buttons: { file: 'refs/gen/buttons.png', cols: 4, rows: 1, maxSize: 160, names: ['btnUndo', 'btnRestart', 'btnGhost', 'btnHint'] },
 };
 
 const OUT_DIR = 'src/assets/gen';

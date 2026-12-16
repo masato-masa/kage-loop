@@ -10,6 +10,10 @@ import plate0 from '../assets/gen/plate0.webp';
 import plate1 from '../assets/gen/plate1.webp';
 import plate2 from '../assets/gen/plate2.webp';
 import start from '../assets/gen/start.webp';
+import btnUndo from '../assets/gen/btnUndo.webp';
+import btnRestart from '../assets/gen/btnRestart.webp';
+import btnGhost from '../assets/gen/btnGhost.webp';
+import btnHint from '../assets/gen/btnHint.webp';
 
 export const IMG = {
   hero,
@@ -17,6 +21,10 @@ export const IMG = {
   ghost,
   exit,
   start,
+  btnUndo,
+  btnRestart,
+  btnGhost,
+  btnHint,
   plate: [plate0, plate1, plate2],
   gate: [gate0, gate1, gate2],
 };
